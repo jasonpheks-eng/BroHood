@@ -48,6 +48,10 @@ export function normalizeExternalUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
   if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmed)) return trimmed;
+  if (/^\+?[\d][\d\s\-().]{6,}$/.test(trimmed)) {
+    const cleanPhone = trimmed.replace(/[^\d+]/g, '');
+    return cleanPhone ? `tel:${cleanPhone}` : '';
+  }
   return `https://${trimmed}`;
 }
 

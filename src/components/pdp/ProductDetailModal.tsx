@@ -39,10 +39,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         if (img && !list.includes(img)) list.push(img);
       });
     }
-    // If only 1 image exists, provide the generated macro fabric texture as an alternate angle
-    if (list.length === 1) {
-      list.push('/src/assets/images/fabric_texture_detail_1794493276268.jpg');
-    }
     return list;
   }, [product]);
 

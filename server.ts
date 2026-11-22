@@ -2,6 +2,7 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { GoogleGenAI, Type } from '@google/genai';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT_DIR = process.cwd();
@@ -158,6 +159,192 @@ async function startServer() {
       res.status(500).json({ error: 'Failed to search uploads' });
     }
   });
+
+  // Server-side Gemini AI garment & color matcher for Community Fits
+  app.post(
+    '/api/ai/match-garments',
+    express.json({ limit: '15mb' }),
+    async (req: Request, res: Response) => {
+      try {
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (!apiKey) {
+          res.status(503).json({
+            error:
+              'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets to use AI garment color linking.',
+          });
+          return;
+        }
+
+        const imageUrl = typeof req.body?.imageUrl === 'string' ? req.body.imageUrl.trim() : '';
+        const rawProducts = Array.isArray(req.body?.products) ? req.body.products : [];
+        const catalog: Array<{ id: string; name: string; category: string }> = rawProducts
+          .filter(
+            (p: unknown): p is { id: string; name: string; category?: string } =>
+              Boolean(
+                p &&
+                  typeof p === 'object' &&
+                  typeof (p as { id?: unknown }).id === 'string' &&
+                  typeof (p as { name?: unknown }).name === 'string'
+              )
+          )
+          .map((p: { id: string; name: string; category?: string }) => ({
+            id: p.id,
+            name: p.name.trim(),
+            category: typeof p.category === 'string' ? p.category.trim() : '',
+          }));
+
+        if (!imageUrl) {
+          res.status(400).json({ error: 'Missing imageUrl to analyze.' });
+          return;
+        }
+        if (catalog.length === 0) {
+          res.json({ matchedProductIds: [], detectedItems: [], summary: 'No catalog products available.' });
+          return;
+        }
+
+        let mimeType = 'image/jpeg';
+        let base64Data = '';
+
+        if (imageUrl.startsWith('data:')) {
+          const match = imageUrl.match(/^data:([^;]+);base64,(.+)$/);
+          if (!match) {
+            res.status(400).json({ error: 'Invalid base64 image data URL.' });
+            return;
+          }
+          mimeType = match[1].toLowerCase();
+          base64Data = match[2];
+        } else if (imageUrl.startsWith('/assets/') || imageUrl.startsWith('/src/assets/')) {
+          const relPath = imageUrl.replace(/^\/+/, '');
+          const candidate = imageUrl.startsWith('/assets/')
+            ? path.resolve(ROOT_DIR, 'public', relPath)
+            : path.resolve(ROOT_DIR, relPath);
+          const allowedRoot = imageUrl.startsWith('/assets/')
+            ? path.resolve(ROOT_DIR, 'public')
+            : ROOT_DIR;
+          if (!candidate.startsWith(allowedRoot) || !fs.existsSync(candidate)) {
+            res.status(404).json({ error: 'Local image asset not found.' });
+            return;
+          }
+          const ext = path.extname(candidate).toLowerCase();
+          mimeType = MIME_BY_EXT[ext] || 'image/jpeg';
+          base64Data = fs.readFileSync(candidate).toString('base64');
+        } else if (imageUrl.startsWith('/uploads/')) {
+          const safeFile = path.basename(imageUrl);
+          const candidate = path.join(UPLOADS_DIR, safeFile);
+          if (!fs.existsSync(candidate)) {
+            res.status(404).json({ error: 'Uploaded media file not found.' });
+            return;
+          }
+          const ext = path.extname(candidate).toLowerCase();
+          mimeType = MIME_BY_EXT[ext] || 'image/jpeg';
+          base64Data = fs.readFileSync(candidate).toString('base64');
+        } else if (/^https?:\/\//i.test(imageUrl)) {
+          const upstream = await fetch(imageUrl);
+          if (!upstream.ok) {
+            res.status(400).json({ error: `Could not fetch remote image (${upstream.status}).` });
+            return;
+          }
+          const headerType = upstream.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+          if (headerType && headerType.startsWith('image/')) {
+            mimeType = headerType;
+          }
+          const buf = Buffer.from(await upstream.arrayBuffer());
+          base64Data = buf.toString('base64');
+        } else {
+          res.status(400).json({ error: 'Unsupported media URL format for AI image analysis.' });
+          return;
+        }
+
+        if (!mimeType.startsWith('image/')) {
+          res.status(400).json({ error: 'Only still image files can be analyzed for garment matching.' });
+          return;
+        }
+
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            },
+          },
+        });
+
+        const catalogListText = catalog
+          .map((p: { id: string; name: string; category: string }) => `- id: "${p.id}" | name: "${p.name}" | category: "${p.category || 'APPAREL'}"`)
+          .join('\n');
+
+        const prompt = [
+          'Inspect this streetwear outfit photo carefully and detect every visible shirt/t-shirt/long sleeve/hoodie/cap/hat worn by the person(s).',
+          'Match the worn garment colors and types strictly against the BROTHERHOOD catalog below:',
+          catalogListText,
+          '',
+          'Rules:',
+          '1. Match by garment type AND exact color (for example: if you see a white t-shirt link "WHITE T", if pink t-shirt link "Pink T", if black t-shirt link "BLACK T", if brown t-shirt link "Brown t", if red cap link "RED CAP", if pink cap link "Pink cap", if black cap link "Black cap").',
+          '2. Multiple items can match if someone is wearing both a matching cap and a matching shirt (or two people in one frame).',
+          '3. Only return product IDs that clearly and accurately match what is visible in the photo. If no catalog product matches the color/item worn (for example a yellow shirt when no yellow shirt is in the catalog), return an empty matchedProductIds array.',
+        ].join('\n');
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64Data,
+                },
+              },
+              { text: prompt },
+            ],
+          },
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                matchedProductIds: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'Exact catalog product IDs worn in the photo.',
+                },
+                detectedItems: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'Short labels of visible garments and colors detected, e.g. "White T-Shirt", "Black Cap".',
+                },
+                summary: {
+                  type: Type.STRING,
+                  description: 'Brief 1-sentence editorial description of the worn outfit.',
+                },
+              },
+            },
+          },
+        });
+
+        const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+          matchedProductIds?: string[];
+          detectedItems?: string[];
+          summary?: string;
+        };
+
+        const validIdSet = new Set(catalog.map((p: { id: string }) => p.id));
+        const matchedProductIds = Array.isArray(parsed.matchedProductIds)
+          ? Array.from(new Set(parsed.matchedProductIds.filter((id) => validIdSet.has(id))))
+          : [];
+
+        res.json({
+          matchedProductIds,
+          detectedItems: Array.isArray(parsed.detectedItems) ? parsed.detectedItems : [],
+          summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+        });
+      } catch (err) {
+        console.error('AI garment match error:', err);
+        res.status(500).json({
+          error: err instanceof Error ? err.message : 'Failed to analyze outfit image with Gemini AI.',
+        });
+      }
+    }
+  );
 
   // Chunked upload Step 1: Initialize session (bypasses Cloud Run 32 MiB single-request body limit)
   app.post('/api/upload-media-init', express.json({ limit: '32kb' }), (req: Request, res: Response) => {

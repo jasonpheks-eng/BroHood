@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Instagram, ShoppingBag, Plus, Sparkles, Tag, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { Instagram, ShoppingBag, Plus, Sparkles, Tag, Eye } from 'lucide-react';
 import { Product, CreatorPost, Settings } from '../../types';
 import { ResolvedImage, ResolvedVideo, useResolvedMedia } from '../common/ResolvedMedia';
 import { getEmbedVideoInfo } from '../../mediaUrlUtils';
@@ -12,7 +12,39 @@ interface CreatorsClubSectionProps {
   creatorPosts: CreatorPost[];
   onQuickView: (product: Product) => void;
   onAddToCart: (product: Product, size?: string) => void;
+  onNavigateToShop?: (category?: string) => void;
   onSubmitPost: (post: Omit<CreatorPost, 'id' | 'createdAt'>) => Promise<void>;
+}
+
+function resolveTaggedProducts(post: CreatorPost, products: Product[]): Product[] {
+  const matched: Product[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const id of post.taggedProductIds || []) {
+    const found = products.find((p) => p.id === id);
+    if (found) {
+      const key = found.id || found.name;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        matched.push(found);
+      }
+    }
+  }
+
+  // Caption-based name fallback (e.g. if products were re-seeded with new IDs)
+  if (matched.length === 0 && post.caption) {
+    const lowerCaption = post.caption.toLowerCase();
+    for (const product of products) {
+      const lowerName = product.name.trim().toLowerCase();
+      const key = product.id || product.name;
+      if (lowerName && lowerCaption.includes(lowerName) && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        matched.push(product);
+      }
+    }
+  }
+
+  return matched;
 }
 
 // Media Card Component for Masonry Grid / Horizontal Rail
@@ -21,8 +53,9 @@ const CreatorPostCard: React.FC<{
   products: Product[];
   onQuickView: (product: Product) => void;
   onAddToCart: (product: Product, size?: string) => void;
+  onNavigateToShop?: (category?: string) => void;
   cardClassName?: string;
-}> = ({ post, products, onQuickView, onAddToCart, cardClassName = '' }) => {
+}> = ({ post, products, onQuickView, onAddToCart, onNavigateToShop, cardClassName = '' }) => {
   const [showShopPopover, setShowShopPopover] = useState(false);
   const embedInfo = getEmbedVideoInfo(post.mediaUrl);
   const resolvedMedia = useResolvedMedia(embedInfo.isEmbed ? '' : post.mediaUrl);
@@ -32,10 +65,14 @@ const CreatorPostCard: React.FC<{
     (post.mediaUrl && post.mediaUrl.startsWith('idb://vid_')) ||
     Boolean(resolvedMedia && (resolvedMedia.endsWith('.mp4') || resolvedMedia.includes('data:video/')));
 
-  // Match tagged products
-  const taggedProducts = (post.taggedProductIds || [])
-    .map((id) => products.find((p) => p.id === id))
-    .filter(Boolean) as Product[];
+  const taggedProducts = resolveTaggedProducts(post, products);
+
+  const inferFallbackCategory = (): string => {
+    const text = `${post.caption || ''} ${post.creatorName || ''}`.toLowerCase();
+    if (/\bcap|hat|trucker|beanie\b/.test(text)) return 'CAPS';
+    if (/\bshirt|tee|fit|top\b/.test(text)) return 'SHIRTS';
+    return 'all';
+  };
 
   return (
     <div className={`relative group overflow-hidden bg-zinc-900 border border-white/10 transition-all duration-300 hover:border-white/30 ${cardClassName}`}>
@@ -93,14 +130,39 @@ const CreatorPostCard: React.FC<{
 
           {/* Action Row */}
           <div className="flex items-center justify-between pt-2 border-t border-white/10 gap-2">
-            {taggedProducts.length > 0 ? (
+            {taggedProducts.length === 1 ? (
+              <div className="flex items-center gap-1.5 w-full">
+                <button
+                  type="button"
+                  onClick={() => onQuickView(taggedProducts[0])}
+                  className="flex-1 min-w-0 bg-white/15 hover:bg-white text-white hover:text-black py-2 px-3 text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Tag size={12} className="shrink-0" />
+                    <span className="truncate">Explore {taggedProducts[0].name}</span>
+                  </span>
+                  <span className="font-mono shrink-0">{formatPrice(taggedProducts[0].price)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAddToCart(taggedProducts[0])}
+                  className="bg-white/15 hover:bg-white text-white hover:text-black p-2 transition-all shrink-0 cursor-pointer"
+                  title={`Add ${taggedProducts[0].name} to Bag`}
+                  aria-label={`Add ${taggedProducts[0].name} to Bag`}
+                >
+                  <ShoppingBag size={13} />
+                </button>
+              </div>
+            ) : taggedProducts.length > 1 ? (
               <div className="relative w-full">
                 <button
+                  type="button"
                   onClick={() => setShowShopPopover(!showShopPopover)}
-                  className="w-full bg-white/10 hover:bg-white text-white hover:text-black py-2 px-3 text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-between"
+                  className="w-full bg-white/15 hover:bg-white text-white hover:text-black py-2 px-3 text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-between cursor-pointer"
                 >
-                  <span className="flex items-center gap-1.5">
-                    <Tag size={12} /> Shop Worn Fit ({taggedProducts.length})
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Tag size={12} className="shrink-0" />
+                    <span className="truncate">Explore Garments ({taggedProducts.length})</span>
                   </span>
                   <span className="font-mono">{showShopPopover ? '▲' : '▼'}</span>
                 </button>
@@ -116,21 +178,23 @@ const CreatorPostCard: React.FC<{
                         key={product.id}
                         className="flex items-center justify-between gap-2 p-1.5 hover:bg-zinc-100 transition-colors"
                       >
-                        <div className="truncate cursor-pointer" onClick={() => onQuickView(product)}>
+                        <div className="truncate cursor-pointer flex-1" onClick={() => onQuickView(product)}>
                           <p className="text-[10px] font-bold uppercase truncate">{product.name}</p>
                           <p className="text-[9px] font-mono text-zinc-500">{formatPrice(product.price)}</p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
+                            type="button"
                             onClick={() => onQuickView(product)}
-                            className="p-1 text-zinc-600 hover:text-black"
-                            title="Quick View"
+                            className="p-1 text-zinc-600 hover:text-black cursor-pointer"
+                            title={`Explore ${product.name}`}
                           >
                             <Eye size={12} />
                           </button>
                           <button
+                            type="button"
                             onClick={() => onAddToCart(product)}
-                            className="bg-black text-white p-1 text-[9px] font-bold uppercase hover:bg-zinc-800"
+                            className="bg-black text-white p-1 text-[9px] font-bold uppercase hover:bg-zinc-800 cursor-pointer"
                             title="Add to Bag"
                           >
                             <ShoppingBag size={12} />
@@ -144,7 +208,8 @@ const CreatorPostCard: React.FC<{
             ) : (
               <button
                 type="button"
-                className="w-full bg-white/10 text-white/75 py-2 px-3 text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1 cursor-default"
+                onClick={() => onNavigateToShop?.(inferFallbackCategory())}
+                className="w-full bg-white/10 hover:bg-white text-white/90 hover:text-black py-2 px-3 text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <ShoppingBag size={12} /> Explore Garment
               </button>
@@ -162,93 +227,17 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
   creatorPosts,
   onQuickView,
   onAddToCart,
+  onNavigateToShop,
   onSubmitPost,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'video' | 'photo'>('all');
-  const [hoverScrollDir, setHoverScrollDir] = useState<'left' | 'right' | null>(null);
-  const mediaRailRef = useRef<HTMLDivElement>(null);
-  const hoverVelocityRef = useRef<number>(0);
-  const rafIdRef = useRef<number | null>(null);
 
   const filteredPosts = creatorPosts.filter((post) => {
     if (filter === 'video') return post.isVideo;
     if (filter === 'photo') return !post.isVideo;
     return true;
   });
-
-  useEffect(() => {
-    const stepScroll = () => {
-      const el = mediaRailRef.current;
-      const v = hoverVelocityRef.current;
-      if (el && v !== 0) {
-        el.scrollLeft += v;
-        rafIdRef.current = requestAnimationFrame(stepScroll);
-      } else {
-        rafIdRef.current = null;
-      }
-    };
-
-    if (hoverScrollDir) {
-      if (rafIdRef.current === null) {
-        rafIdRef.current = requestAnimationFrame(stepScroll);
-      }
-    } else if (rafIdRef.current !== null) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
-    }
-
-    return () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-    };
-  }, [hoverScrollDir]);
-
-  // Reset rail scroll position smoothly when switching filters
-  useEffect(() => {
-    hoverVelocityRef.current = 0;
-    setHoverScrollDir(null);
-    if (mediaRailRef.current) {
-      mediaRailRef.current.scrollLeft = 0;
-    }
-  }, [filter]);
-
-  const handleRailMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = mediaRailRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = (e.clientX - rect.left) / rect.width;
-
-    // Outer 18% left/right hover zones glide the creator fits horizontally
-    if (ratio < 0.18) {
-      const strength = (0.18 - ratio) / 0.18;
-      hoverVelocityRef.current = -(3 + strength * 9);
-      if (hoverScrollDir !== 'left') setHoverScrollDir('left');
-    } else if (ratio > 0.82) {
-      const strength = (ratio - 0.82) / 0.18;
-      hoverVelocityRef.current = 3 + strength * 9;
-      if (hoverScrollDir !== 'right') setHoverScrollDir('right');
-    } else {
-      hoverVelocityRef.current = 0;
-      if (hoverScrollDir !== null) setHoverScrollDir(null);
-    }
-  };
-
-  const handleRailMouseLeave = () => {
-    hoverVelocityRef.current = 0;
-    setHoverScrollDir(null);
-  };
-
-  const scrollMediaRail = (direction: 'left' | 'right') => {
-    if (!mediaRailRef.current) return;
-    const step = Math.max(280, Math.round(mediaRailRef.current.clientWidth * 0.75));
-    mediaRailRef.current.scrollBy({
-      left: direction === 'left' ? -step : step,
-      behavior: 'smooth',
-    });
-  };
 
   return (
     <section
@@ -299,36 +288,6 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
               </button>
             </div>
 
-            {/* Horizontal scroll controls */}
-            {filteredPosts.length > 1 && (
-              <div className="hidden sm:flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => scrollMediaRail('left')}
-                  aria-label="Scroll Left"
-                  className={`p-2 border transition-colors ${
-                    hoverScrollDir === 'left'
-                      ? 'border-white bg-white text-black'
-                      : 'border-white/15 bg-white/5 text-white/80 hover:bg-white hover:text-black'
-                  }`}
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollMediaRail('right')}
-                  aria-label="Scroll Right"
-                  className={`p-2 border transition-colors ${
-                    hoverScrollDir === 'right'
-                      ? 'border-white bg-white text-black'
-                      : 'border-white/15 bg-white/5 text-white/80 hover:bg-white hover:text-black'
-                  }`}
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            )}
-
             {/* Join CTA */}
             <button
               onClick={() => setIsModalOpen(true)}
@@ -339,7 +298,7 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
           </div>
         </div>
 
-        {/* Horizontal Hover-Scrollable Lookbook Rail */}
+        {/* Responsive Community Fits Grid — shows all uploaded fits on main page */}
         {filteredPosts.length === 0 ? (
           <div className="text-center py-20 border border-dashed border-white/10 space-y-4">
             <Sparkles size={36} className="mx-auto text-white/30" />
@@ -354,14 +313,7 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
             </button>
           </div>
         ) : (
-          <div
-            ref={mediaRailRef}
-            onMouseMove={handleRailMouseMove}
-            onMouseLeave={handleRailMouseLeave}
-            className={`flex overflow-x-auto overscroll-x-contain scrollbar-hide gap-5 sm:gap-6 pb-4 -mx-6 px-6 lg:mx-0 lg:px-0 ${
-              hoverScrollDir ? '' : 'snap-x snap-proximity'
-            }`}
-          >
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
             {filteredPosts.map((post) => (
               <CreatorPostCard
                 key={post.id}
@@ -369,7 +321,8 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
                 products={products}
                 onQuickView={onQuickView}
                 onAddToCart={onAddToCart}
-                cardClassName="w-[76vw] max-w-[300px] sm:w-[290px] md:w-[320px] shrink-0 snap-start"
+                onNavigateToShop={onNavigateToShop}
+                cardClassName="w-full"
               />
             ))}
           </div>

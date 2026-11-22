@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { X, Upload, CheckCircle2, User, AtSign, MessageSquare, Tag, MessageCircle, ExternalLink } from 'lucide-react';
+import { X, Upload, CheckCircle2, User, AtSign, MessageSquare, Tag, MessageCircle, ExternalLink, Sparkles } from 'lucide-react';
 import { Product, CreatorPost, Settings } from '../../types';
 import { resolveStoreWhatsAppDigits, buildWhatsAppDirectUrl } from '../../utils';
 import { uploadMediaToSupabase } from '../../supabaseSync';
+import { matchFitGarmentsWithAi } from '../../aiGarmentMatcher';
 
 interface CreatorSubmissionModalProps {
   isOpen: boolean;
@@ -30,6 +31,8 @@ export const CreatorSubmissionModal: React.FC<CreatorSubmissionModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  const [isMatchingAi, setIsMatchingAi] = useState(false);
+  const [aiStatusNote, setAiStatusNote] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -263,9 +266,45 @@ export const CreatorSubmissionModal: React.FC<CreatorSubmissionModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[9px] font-black uppercase tracking-widest text-white/60 mb-1">
-                  Tagged Brotherhood Garment
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[9px] font-black uppercase tracking-widest text-white/60">
+                    Tagged Brotherhood Garment
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isMatchingAi || !mediaUrl.trim() || products.length === 0}
+                    onClick={async () => {
+                      setErrorMessage(null);
+                      setAiStatusNote(null);
+                      setIsMatchingAi(true);
+                      try {
+                        const result = await matchFitGarmentsWithAi(mediaUrl, products);
+                        if (result.matchedProductIds.length > 0) {
+                          setSelectedProductId(result.matchedProductIds[0]);
+                          const names = result.matchedProductIds
+                            .map((id) => products.find((p) => p.id === id)?.name)
+                            .filter(Boolean)
+                            .join(', ');
+                          setAiStatusNote(`AI linked: ${names}`);
+                        } else {
+                          setAiStatusNote(
+                            result.detectedItems.length > 0
+                              ? `Detected ${result.detectedItems.join(', ')} (no exact catalog match).`
+                              : 'No matching catalog color detected.'
+                          );
+                        }
+                      } catch (err) {
+                        setErrorMessage(err instanceof Error ? err.message : 'AI match failed.');
+                      } finally {
+                        setIsMatchingAi(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-300 hover:text-white disabled:opacity-40 transition-colors"
+                  >
+                    <Sparkles size={11} />
+                    <span>{isMatchingAi ? 'Matching...' : 'AI Match Color'}</span>
+                  </button>
+                </div>
                 <div className="relative">
                   <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
                   <select
@@ -281,6 +320,9 @@ export const CreatorSubmissionModal: React.FC<CreatorSubmissionModalProps> = ({
                     ))}
                   </select>
                 </div>
+                {aiStatusNote && (
+                  <p className="text-[10px] text-emerald-400 mt-1">{aiStatusNote}</p>
+                )}
               </div>
             </div>
 

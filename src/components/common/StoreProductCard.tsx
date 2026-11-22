@@ -31,6 +31,31 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   onQuickView,
   onCategoryClick,
 }) => {
+  const [activeImageIdx, setActiveImageIdx] = React.useState(0);
+  const [isHovered, setIsHovered] = React.useState(false);
+
+  const cardImages = React.useMemo(() => {
+    const list: string[] = [];
+    if (product.imageUrl) list.push(product.imageUrl);
+    if (Array.isArray(product.galleryImages)) {
+      for (const img of product.galleryImages) {
+        if (img && !list.includes(img)) list.push(img);
+      }
+    }
+    return list;
+  }, [product.imageUrl, product.galleryImages]);
+
+  React.useEffect(() => {
+    setActiveImageIdx(0);
+  }, [product.id, product.imageUrl]);
+
+  const hasMultipleAngles = cardImages.length > 1;
+  const displayedIdx =
+    isHovered && hasMultipleAngles && activeImageIdx === 0
+      ? 1
+      : Math.min(activeImageIdx, Math.max(0, cardImages.length - 1));
+  const displayedImage = cardImages[displayedIdx] || '';
+
   const hasVariants = product.variants && product.variants.length > 0;
   const isOutOfStock = product.totalStock !== undefined && product.totalStock <= 0;
   const targetCategory = resolveProductCategory(product);
@@ -40,11 +65,13 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       {/* Product Image Stage */}
       <div
         onClick={() => onQuickView(product)}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         className="relative aspect-[3/4] w-full overflow-hidden bg-[#F4F4F4] cursor-pointer flex items-center justify-center border-b border-zinc-100"
       >
-        {product.imageUrl ? (
+        {displayedImage ? (
           <ResolvedImage
-            src={product.imageUrl}
+            src={displayedImage}
             alt={product.name}
             skeleton="light"
             className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
@@ -65,14 +92,42 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
           </div>
         ) : null}
 
+        {/* Multi-angle switcher for products with extra uploaded views (e.g. cap angles) */}
+        {hasMultipleAngles && (
+          <div
+            className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1 bg-black/70 backdrop-blur-sm p-1"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {cardImages.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveImageIdx(idx);
+                }}
+                aria-label={`View ${product.name} angle ${idx + 1}`}
+                className={`px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                  displayedIdx === idx
+                    ? 'bg-white text-black'
+                    : 'text-white/75 hover:text-white'
+                }`}
+              >
+                {idx + 1}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Quick View Hover Action Overlay */}
-        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">
+        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3 pointer-events-none">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onQuickView(product);
             }}
-            className="bg-white text-black px-4 py-2.5 text-[9px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-black hover:text-white transition-all flex items-center gap-2 transform translate-y-2 group-hover:translate-y-0"
+            className="pointer-events-auto bg-white text-black px-4 py-2.5 text-[9px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-black hover:text-white transition-all flex items-center gap-2 transform translate-y-2 group-hover:translate-y-0"
           >
             <Eye size={13} />
             Quick View

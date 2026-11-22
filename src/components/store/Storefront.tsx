@@ -98,11 +98,11 @@ export const Storefront: React.FC<StorefrontProps> = ({
           </div>
         </div>
 
-        {/* Horizontal Snap Scroll Cards */}
-        <div className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-12 gap-6 -mx-6 px-6 md:mx-0 md:px-0">
+        {/* Responsive Collection Grid — shows all products on main page */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 pb-8">
           {isLoadingProducts && products.length === 0
-            ? Array.from({ length: 4 }).map((_, idx) => (
-                <div key={idx} className="min-w-[280px] md:min-w-[320px] snap-start">
+            ? Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx}>
                   <ProductCardSkeleton />
                 </div>
               ))
@@ -113,7 +113,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                   return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
                 })
                 .map((product) => (
-                  <div key={product.id} className="min-w-[280px] md:min-w-[320px] snap-start">
+                  <div key={product.id}>
                     <StoreProductCard
                       product={product}
                       onAddToCart={onAddToCart}
@@ -132,6 +132,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
         creatorPosts={creatorPosts}
         onQuickView={onQuickView}
         onAddToCart={onAddToCart}
+        onNavigateToShop={onNavigateToShop}
         onSubmitPost={onSubmitPost}
       />
 

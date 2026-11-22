@@ -30,7 +30,9 @@ import {
   ShieldCheck,
   ShieldAlert,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
+import { matchFitGarmentsWithAi } from '../../aiGarmentMatcher';
 import {
   Product,
   Settings,
@@ -153,6 +155,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [showSqlDetails, setShowSqlDetails] = useState(false);
   const [syncingPendingMedia, setSyncingPendingMedia] = useState(false);
   const [syncPendingProgress, setSyncPendingProgress] = useState<number | null>(null);
+  const [isAiMatchingCreator, setIsAiMatchingCreator] = useState(false);
+  const [aiCreatorMatchNote, setAiCreatorMatchNote] = useState<string | null>(null);
+  const [isBulkAiMatching, setIsBulkAiMatching] = useState(false);
 
   const handleTraceUpload = async () => {
     setTracingUpload(true);
@@ -1124,12 +1129,86 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       taggedProductIds: [],
       featured: true,
     });
+    setAiCreatorMatchNote(null);
     setIsEditingCreatorPost(true);
   };
 
   const handleOpenEditCreatorPost = (post: CreatorPost) => {
     setFormCreatorPost({ ...post, taggedProductIds: post.taggedProductIds || [] });
+    setAiCreatorMatchNote(null);
     setIsEditingCreatorPost(true);
+  };
+
+  const handleAiDetectCreatorGarments = async () => {
+    const media = (formCreatorPost.mediaUrl || '').trim();
+    if (!media) {
+      showToast('Upload or paste a fit image first.');
+      return;
+    }
+    if (products.length === 0) {
+      showToast('Add catalog products first before linking fits.');
+      return;
+    }
+    setIsAiMatchingCreator(true);
+    setAiCreatorMatchNote(null);
+    try {
+      const result = await matchFitGarmentsWithAi(media, products);
+      setFormCreatorPost((prev) => ({
+        ...prev,
+        taggedProductIds: result.matchedProductIds,
+      }));
+      if (result.matchedProductIds.length > 0) {
+        const names = result.matchedProductIds
+          .map((id) => products.find((p) => p.id === id)?.name)
+          .filter(Boolean)
+          .join(', ');
+        setAiCreatorMatchNote(`AI linked: ${names}`);
+        showToast(`AI linked ${names}`);
+      } else {
+        const detected =
+          result.detectedItems.length > 0 ? result.detectedItems.join(', ') : 'no catalog matches';
+        setAiCreatorMatchNote(`AI saw ${detected} — select manually below if needed.`);
+        showToast('AI scan finished — no exact catalog color match found.');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI garment match failed.';
+      setAiCreatorMatchNote(msg);
+      showToast(msg);
+    } finally {
+      setIsAiMatchingCreator(false);
+    }
+  };
+
+  const handleBulkAiMatchCreators = async () => {
+    if (!onSaveCreatorPost || creatorPosts.length === 0 || products.length === 0) return;
+    setIsBulkAiMatching(true);
+    let updatedCount = 0;
+    try {
+      for (const post of creatorPosts) {
+        const isVid =
+          post.isVideo || post.mediaUrl.endsWith('.mp4') || post.mediaUrl.startsWith('idb://vid_');
+        if (isVid || !post.mediaUrl) continue;
+        const result = await matchFitGarmentsWithAi(post.mediaUrl, products);
+        const existing = post.taggedProductIds || [];
+        const nextIds = result.matchedProductIds;
+        const changed =
+          nextIds.length !== existing.length ||
+          nextIds.some((id, i) => existing[i] !== id);
+        if (changed) {
+          await onSaveCreatorPost({ ...post, taggedProductIds: nextIds });
+          updatedCount += 1;
+        }
+      }
+      showToast(
+        updatedCount > 0
+          ? `AI auto-linked garments across ${updatedCount} creator fit(s).`
+          : 'AI scan complete — all creator fits already up to date.'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'AI bulk linking failed.');
+    } finally {
+      setIsBulkAiMatching(false);
+    }
   };
 
   const handleSaveCreatorPostSubmit = async (e: React.FormEvent) => {
@@ -1853,6 +1932,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <option value="Threads" />
                                 <option value="Snapchat" />
                                 <option value="WhatsApp" />
+                                <option value="Phone" />
                               </datalist>
                             </div>
 
@@ -3889,15 +3969,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">Creators Club & Model Archive</h2>
                 <p className="text-xs text-zinc-500 mt-1">
-                  Manage model photos, video clips, social handles (@handle), and tagged garments featured in the Creators Club gallery.
+                  Manage model photos, video clips, social handles (@handle), and AI color-linked garments featured in Community Fits.
                 </p>
               </div>
-              <button
-                onClick={handleOpenAddCreatorPost}
-                className="bg-black text-white px-6 py-3 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-zinc-800 transition-colors flex items-center justify-center gap-2 shadow-md shrink-0 rounded-none"
-              >
-                <Plus size={16} /> Add Creator Fit
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isBulkAiMatching || creatorPosts.length === 0 || products.length === 0}
+                  onClick={handleBulkAiMatchCreators}
+                  className="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-4 py-3 text-[11px] font-black uppercase tracking-[0.16em] transition-colors flex items-center justify-center gap-2 shrink-0 rounded-none disabled:opacity-50"
+                >
+                  <Sparkles size={15} />
+                  {isBulkAiMatching ? 'AI Linking Fits...' : 'AI Auto-Link Colors'}
+                </button>
+                <button
+                  onClick={handleOpenAddCreatorPost}
+                  className="bg-black text-white px-6 py-3 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-zinc-800 transition-colors flex items-center justify-center gap-2 shadow-md shrink-0 rounded-none"
+                >
+                  <Plus size={16} /> Add Creator Fit
+                </button>
+              </div>
             </div>
 
             {/* Creators Table / Grid */}
@@ -3919,7 +4010,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             ) : (
               <div className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide gap-4 -mx-4 px-4 pb-3 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">
-                {creatorPosts.map((post) => (
+                {creatorPosts.map((post) => {
+                  const linkedNames = (post.taggedProductIds || [])
+                    .map((id) => products.find((p) => p.id === id)?.name)
+                    .filter(Boolean);
+                  return (
                   <div
                     key={post.id}
                     className="w-[75vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none bg-white border border-zinc-200 p-4 flex flex-col justify-between shadow-sm"
@@ -3941,9 +4036,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <p className="text-xs text-zinc-500 line-clamp-2 mt-0.5 font-light">"{post.caption || 'No caption'}"</p>
                       </div>
 
-                      {post.taggedProductIds && post.taggedProductIds.length > 0 && (
-                        <div className="text-[10px] font-bold uppercase text-zinc-400">
-                          Tagged: {post.taggedProductIds.length} Garment(s)
+                      {linkedNames.length > 0 && (
+                        <div className="text-[10px] font-bold uppercase text-emerald-700">
+                          Linked: {linkedNames.join(', ')}
                         </div>
                       )}
                     </div>
@@ -3965,7 +4060,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -4069,26 +4165,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-black uppercase tracking-widest text-[9px] text-zinc-500 mb-1">
-                    Tagged Garment
-                  </label>
-                  <select
-                    value={formCreatorPost.taggedProductIds?.[0] || ''}
-                    onChange={(e) =>
-                      setFormCreatorPost({
-                        ...formCreatorPost,
-                        taggedProductIds: e.target.value ? [e.target.value] : [],
-                      })
-                    }
-                    className="w-full border border-zinc-300 p-2 text-xs uppercase focus:outline-none focus:border-black"
-                  >
-                    <option value="">No Tagged Garment</option>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <label className="block font-black uppercase tracking-widest text-[9px] text-zinc-500">
+                      Linked Garments (Color & Fit)
+                    </label>
+                    <button
+                      type="button"
+                      disabled={isAiMatchingCreator || !formCreatorPost.mediaUrl?.trim() || products.length === 0}
+                      onClick={handleAiDetectCreatorGarments}
+                      className="inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider transition-colors disabled:opacity-40"
+                    >
+                      <Sparkles size={11} />
+                      <span>{isAiMatchingCreator ? 'Scanning Photo...' : 'AI Detect & Link'}</span>
+                    </button>
+                  </div>
+                  {aiCreatorMatchNote && (
+                    <p className="text-[10px] text-emerald-700 font-medium mb-2">{aiCreatorMatchNote}</p>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto border border-zinc-200 p-2 bg-zinc-50">
+                    {products
+                      .filter((p): p is Product & { id: string } => Boolean(p.id))
+                      .map((p) => {
+                        const productId = p.id;
+                        const isSelected = (formCreatorPost.taggedProductIds || []).includes(productId);
+                        return (
+                          <button
+                            key={productId}
+                            type="button"
+                            onClick={() => {
+                              const current = formCreatorPost.taggedProductIds || [];
+                              const next = isSelected
+                                ? current.filter((id) => id !== productId)
+                                : [...current, productId];
+                              setFormCreatorPost({ ...formCreatorPost, taggedProductIds: next });
+                            }}
+                            className={`text-left px-2.5 py-2 border text-[10px] font-bold uppercase tracking-wider transition-colors flex items-center justify-between gap-1 ${
+                              isSelected
+                                ? 'bg-black text-white border-black'
+                                : 'bg-white text-zinc-700 border-zinc-200 hover:border-black'
+                            }`}
+                          >
+                            <span className="truncate">{p.name}</span>
+                            {isSelected && <Check size={11} className="shrink-0" />}
+                          </button>
+                        );
+                      })}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">

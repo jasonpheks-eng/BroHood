@@ -110,13 +110,20 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
   ...props
 }) => {
   const { resolvedSrc, isResolving } = useResolvedMediaState(src);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    setIsLoaded(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setIsLoaded(true);
+    } else {
+      setIsLoaded(false);
+    }
   }, [resolvedSrc]);
 
   const attachImgRef = useCallback((el: HTMLImageElement | null) => {
+    imgRef.current = el;
     if (el && el.complete && el.naturalWidth > 0) {
       setIsLoaded(true);
     }
