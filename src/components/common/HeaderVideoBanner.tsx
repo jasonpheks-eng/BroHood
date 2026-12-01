@@ -487,7 +487,15 @@ export const HeaderVideoBanner: React.FC<HeaderVideoBannerProps> = ({ settings }
                 }}
               />
             ) : (
-              <div className="w-full h-full bg-zinc-950" />
+              <ResolvedImage
+                src="/assets/aistudio/PHOTO-2026-11-10-18-06-37_41bd4bee.jpg"
+                skeleton="light"
+                className={cn('w-full h-full', heroFitClass)}
+                alt="Header Hero"
+                style={{
+                  objectPosition: heroPosition,
+                }}
+              />
             )
           ) : settings.heroImageUrl ? (
             <ResolvedImage
@@ -499,7 +507,15 @@ export const HeaderVideoBanner: React.FC<HeaderVideoBannerProps> = ({ settings }
               }}
             />
           ) : (
-            <div className="w-full h-full bg-zinc-950" />
+            <ResolvedImage
+              src="/assets/aistudio/PHOTO-2026-11-10-18-06-37_41bd4bee.jpg"
+              skeleton="light"
+              className={cn('w-full h-full', heroFitClass)}
+              alt="Header Hero"
+              style={{
+                objectPosition: heroPosition,
+              }}
+            />
           )}
         </div>
       </div>

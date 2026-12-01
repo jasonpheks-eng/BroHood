@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Instagram, ShoppingBag, Plus, Sparkles, Tag, Eye } from 'lucide-react';
+import { Instagram, ShoppingBag, Sparkles, Tag, Eye } from 'lucide-react';
 import { Product, CreatorPost, Settings } from '../../types';
 import { ResolvedImage, ResolvedVideo, useResolvedMedia } from '../common/ResolvedMedia';
 import { getEmbedVideoInfo } from '../../mediaUrlUtils';
@@ -231,13 +231,6 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
   onSubmitPost,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'video' | 'photo'>('all');
-
-  const filteredPosts = creatorPosts.filter((post) => {
-    if (filter === 'video') return post.isVideo;
-    if (filter === 'photo') return !post.isVideo;
-    return true;
-  });
 
   return (
     <section
@@ -258,48 +251,10 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
             </h2>
           </div>
 
-          {/* Action Row & Filter */}
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Filter segmented buttons */}
-            <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/10">
-              <button
-                onClick={() => setFilter('all')}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-widest transition-all ${
-                  filter === 'all' ? 'bg-white text-black' : 'text-white/60 hover:text-white'
-                }`}
-              >
-                All Fits ({creatorPosts.length})
-              </button>
-              <button
-                onClick={() => setFilter('video')}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-widest transition-all ${
-                  filter === 'video' ? 'bg-white text-black' : 'text-white/60 hover:text-white'
-                }`}
-              >
-                Clips
-              </button>
-              <button
-                onClick={() => setFilter('photo')}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-widest transition-all ${
-                  filter === 'photo' ? 'bg-white text-black' : 'text-white/60 hover:text-white'
-                }`}
-              >
-                Stills
-              </button>
-            </div>
-
-            {/* Join CTA */}
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="bg-white text-black px-6 py-2.5 text-[10px] font-black uppercase tracking-[0.2em] hover:bg-zinc-200 transition-all shadow-lg flex items-center gap-2 shrink-0"
-            >
-              <Plus size={14} /> Join Creators Club
-            </button>
-          </div>
         </div>
 
         {/* Responsive Community Fits Grid — shows all uploaded fits on main page */}
-        {filteredPosts.length === 0 ? (
+        {creatorPosts.length === 0 ? (
           <div className="text-center py-20 border border-dashed border-white/10 space-y-4">
             <Sparkles size={36} className="mx-auto text-white/30" />
             <p className="text-xs font-black uppercase tracking-widest text-white/50">
@@ -314,7 +269,7 @@ export const CreatorsClubSection: React.FC<CreatorsClubSectionProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
-            {filteredPosts.map((post) => (
+            {creatorPosts.map((post) => (
               <CreatorPostCard
                 key={post.id}
                 post={post}

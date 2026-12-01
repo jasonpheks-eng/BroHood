@@ -136,8 +136,8 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       </div>
 
       {/* Product Information */}
-      <div className="px-4 pt-4 pb-4 flex flex-col flex-grow justify-between bg-white">
-        <div>
+      <div className="p-3 sm:p-4 flex flex-col flex-grow justify-between bg-white min-w-0 overflow-hidden">
+        <div className="min-w-0">
           {/* Metadata */}
           <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-1.5">
             <span
@@ -151,8 +151,8 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
               }
               className={
                 onCategoryClick
-                  ? 'cursor-pointer hover:text-black hover:underline underline-offset-4 transition-colors'
-                  : undefined
+                  ? 'cursor-pointer hover:text-black hover:underline underline-offset-4 transition-colors truncate'
+                  : 'truncate'
               }
               title={onCategoryClick ? `Show all ${targetCategory.toLowerCase()}` : undefined}
             >
@@ -162,22 +162,23 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
 
           <h3
             onClick={() => onQuickView(product)}
-            style={{ fontFamily: 'Verdana, sans-serif', fontSize: '15px' }}
-            className="font-bold text-black uppercase tracking-wide leading-snug mb-2 cursor-pointer hover:underline underline-offset-4 line-clamp-2"
+            style={{ fontFamily: 'Verdana, sans-serif' }}
+            className="text-[13px] sm:text-[15px] font-bold text-black uppercase tracking-wide leading-snug mb-2 cursor-pointer hover:underline underline-offset-4 line-clamp-2 break-words"
           >
             {product.name}
           </h3>
         </div>
 
-        <div className="flex items-center justify-between pt-3 border-t border-zinc-100 mt-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pt-2.5 sm:pt-3 border-t border-zinc-100 mt-2 min-w-0">
           <span
             style={{ fontFamily: 'Verdana, sans-serif' }}
-            className="text-sm font-bold text-black tabular-nums"
+            className="text-xs sm:text-sm font-bold text-black tabular-nums whitespace-nowrap shrink-0"
           >
             {formatPrice(product.price)}
           </span>
 
           <button
+            type="button"
             onClick={() => {
               if (hasVariants) {
                 // If it has multiple sizes, open quick view to let user select size
@@ -187,14 +188,14 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
               }
             }}
             disabled={isOutOfStock}
-            className={`text-[9px] font-black uppercase tracking-[0.18em] px-3 py-1.5 transition-all flex items-center gap-1.5 ${
+            className={`w-full sm:w-auto justify-center whitespace-nowrap shrink-0 text-[9px] font-black uppercase tracking-[0.14em] sm:tracking-[0.18em] px-2.5 sm:px-3 py-2 sm:py-1.5 transition-all flex items-center gap-1.5 ${
               isOutOfStock
                 ? 'bg-zinc-200 text-zinc-400 cursor-not-allowed'
                 : 'bg-black text-white hover:bg-zinc-800'
             }`}
           >
-            <Plus size={12} />
-            {hasVariants ? 'Select Size' : 'Add'}
+            <Plus size={12} className="shrink-0" />
+            <span>{hasVariants ? 'Select Size' : 'Add'}</span>
           </button>
         </div>
       </div>

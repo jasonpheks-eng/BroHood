@@ -1,10 +1,35 @@
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
-import { GoogleGenAI, Type } from '@google/genai';
 
-const PORT = Number(process.env.PORT) || 3000;
+function getCliArgValue(flag: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === flag && args[i + 1] && !args[i + 1].startsWith('-')) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1);
+    }
+  }
+  return undefined;
+}
+
+const isDevFlag = process.argv.includes('--dev');
+const cliPort = Number(getCliArgValue('--port'));
+const envPort = Number(process.env.PORT);
+const PORT =
+  Number.isFinite(cliPort) && cliPort > 0
+    ? cliPort
+    : isDevFlag && envPort === 8080
+      ? 3000
+      : Number.isFinite(envPort) && envPort > 0
+        ? envPort
+        : 3000;
+const HOST = getCliArgValue('--host') || '0.0.0.0';
 const ROOT_DIR = process.cwd();
 const UPLOADS_DIR = path.join(ROOT_DIR, 'uploads');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -260,6 +285,7 @@ async function startServer() {
           return;
         }
 
+        const { GoogleGenAI, Type } = await import('@google/genai');
         const ai = new GoogleGenAI({
           apiKey,
           httpOptions: {
@@ -532,17 +558,36 @@ async function startServer() {
     fs.createReadStream(filePath).pipe(res);
   });
 
+  const httpServer = http.createServer(app);
+
   const isDev =
-    process.argv.includes('--dev') ||
+    isDevFlag ||
     (process.env.NODE_ENV !== 'production' && !fs.existsSync(path.join(DIST_DIR, 'index.html')));
 
   if (isDev) {
-    const { createServer } = await import('vite');
-    const vite = await createServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const vitePromise = (async () => {
+      const { createServer } = await import('vite');
+      return createServer({
+        server: {
+          middlewareMode: true,
+          hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+        },
+        appType: 'spa',
+      });
+    })();
+
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite dev middleware:', err);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     app.use(express.static(DIST_DIR));
     app.get('*', (_req: Request, res: Response) => {
@@ -550,8 +595,8 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`Server listening on http://${HOST}:${PORT}`);
   });
 }
 
