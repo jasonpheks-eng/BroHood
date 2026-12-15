@@ -102,7 +102,7 @@ interface AdminPanelProps {
 
 const ALL_SIZES: ProductVariant['size'][] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'];
 const STANDARD_CATEGORIES = [
-  'SHIRTS',
+  'STREETWEAR / TOPS',
   'HOODIES',
   'CAPS',
   'LONG SLEEVES',
@@ -291,8 +291,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleOpenAddProduct = () => {
     setFormProduct({
       name: '',
-      category: 'SHIRTS',
-      price: 120,
+      category: 'STREETWEAR / TOPS',
+      price: 20000,
       imageColor: '#F8F7F3',
       imageUrl: '',
       galleryImages: [],
@@ -896,7 +896,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const productToSave: Product = {
         ...formProduct,
         name: formProduct.name.trim(),
-        category: formProduct.category || 'SHIRTS',
+        category: formProduct.category || 'STREETWEAR / TOPS',
         price: Number(formProduct.price) || 0,
         imageColor: formProduct.imageColor || '#F8F7F3',
         collection: (formProduct.collection as any) || 'legacy',

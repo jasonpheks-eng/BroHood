@@ -2,28 +2,53 @@
   "entities": {
     "Settings": {
       "title": "Site Settings",
-      "description": "Global settings for the merch store including colors, brand name, and headlines.",
+      "description": "Global settings for the Brotherhood merch store including colors, brand name, hero media playlist, WhatsApp checkout number, and social links.",
       "type": "object",
       "properties": {
-        "brandName": { "type": "string", "maxLength": 50 },
-        "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-        "backgroundColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-        "heroHeadline": { "type": "string", "maxLength": 100 },
-        "heroSubtitle": { "type": "string", "maxLength": 100 },
-        "featuredHeadline": { "type": "string", "maxLength": 100 },
-        "editorialHeadline": { "type": "string", "maxLength": 100 },
-        "aboutUsTitle": { "type": "string", "maxLength": 120 },
-        "aboutUsText": { "type": "string", "maxLength": 2000 },
-        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "brandName": { "type": "string", "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 200000 },
+        "heroImageUrl": { "type": "string", "maxLength": 200000 },
+        "heroVideoUrl": { "type": "string", "maxLength": 200000 },
+        "heroVideoUrls": { "type": "array", "description": "Ordered hero media playlist URLs (up to 20 items)." },
+        "heroExplicitDefaultReset": { "type": "boolean" },
+        "featuredImageUrl": { "type": "string", "maxLength": 200000 },
+        "editorialImageUrl": { "type": "string", "maxLength": 200000 },
+        "footerImageUrl": { "type": "string", "maxLength": 200000 },
+        "primaryColor": { "type": "string", "maxLength": 20, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "backgroundColor": { "type": "string", "maxLength": 20, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "heroHeadline": { "type": "string", "maxLength": 200 },
+        "heroSubtitle": { "type": "string", "maxLength": 200 },
+        "featuredHeadline": { "type": "string", "maxLength": 200 },
+        "editorialHeadline": { "type": "string", "maxLength": 200 },
+        "heroHeight": { "type": "string", "maxLength": 120 },
+        "heroContentAlign": { "type": "string", "maxLength": 120 },
+        "heroOverlayOpacity": { "type": "number" },
+        "heroMediaFit": { "type": "string", "enum": ["cover", "contain"] },
+        "heroVideoZoom": { "type": "number" },
+        "heroVideoPosition": { "type": "string", "maxLength": 64 },
+        "heroImageZoom": { "type": "number" },
+        "heroImagePosition": { "type": "string", "maxLength": 64 },
+        "featuredImageZoom": { "type": "number" },
+        "featuredImagePosition": { "type": "string", "maxLength": 64 },
+        "editorialImageZoom": { "type": "number" },
+        "editorialImagePosition": { "type": "string", "maxLength": 64 },
+        "footerImageZoom": { "type": "number" },
+        "footerImagePosition": { "type": "string", "maxLength": 64 },
+        "legacySectionBgColor": { "type": "string", "maxLength": 32 },
+        "legacySectionTextColor": { "type": "string", "maxLength": 32 },
+        "lookbookSpreads": { "type": "array", "description": "Interactive editorial lookbook spreads." },
+        "lookbookTitle": { "type": "string", "maxLength": 200 },
+        "lookbookSubtitle": { "type": "string", "maxLength": 200 },
+        "galleryImageUrls": { "type": "array", "description": "Legacy gallery image URL list." },
+        "galleryHeadline": { "type": "string", "maxLength": 200 },
+        "aboutUsTitle": { "type": "string", "maxLength": 200 },
+        "aboutUsText": { "type": "string", "maxLength": 5000 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
         "socialLinks": { "type": "array", "description": "Customizable social media tags and pasted profile links." },
-        "supabaseUrl": { "type": "string", "maxLength": 300 },
-        "supabaseAnonKey": { "type": "string", "maxLength": 600 },
+        "supabaseUrl": { "type": "string", "maxLength": 500 },
+        "supabaseAnonKey": { "type": "string", "maxLength": 1000 },
         "supabaseBucket": { "type": "string", "maxLength": 120 },
-        "studioGallery": {
-          "type": "object",
-          "$ref": "#/entities/StudioGallery",
-          "description": "Studio Gallery layout, animation, and bento tile media configuration."
-        },
+        "settingsUpdatedAt": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["brandName", "primaryColor", "backgroundColor"]
@@ -65,13 +90,20 @@
     },
     "Product": {
       "title": "Product",
-      "description": "A merch item available for purchase.",
+      "description": "A merch item available for purchase including optional multi-colorway front/back imagery and size stock.",
       "type": "object",
       "properties": {
-        "name": { "type": "string", "maxLength": 100 },
-        "category": { "type": "string", "maxLength": 50 },
+        "name": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
         "price": { "type": "number" },
-        "imageColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "imageColor": { "type": "string", "maxLength": 20, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "galleryImages": { "type": "array", "description": "Additional garment product images (up to 30)." },
+        "colorways": { "type": "array", "description": "Colorway options with front and back imagery (up to 30)." },
+        "description": { "type": "string", "maxLength": 2000 },
+        "details": { "type": "array", "description": "Product construction bullet details (up to 30)." },
+        "variants": { "type": "array", "description": "Size and stock inventory objects (up to 20)." },
+        "totalStock": { "type": "number" },
         "collection": { "type": "string", "enum": ["legacy", "featured"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
@@ -94,6 +126,17 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["creatorName", "handle", "mediaUrl"]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized administrator document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role"]
     }
   },
   "firestore": {
@@ -112,6 +155,10 @@
     "creators_club/{postId}": {
       "schema": "CreatorPost",
       "description": "Collection of Creators Club community photos and video clips."
+    },
+    "admins/{adminId}": {
+      "schema": "AdminUser",
+      "description": "Collection of delegated admin UIDs."
     }
   }
 }

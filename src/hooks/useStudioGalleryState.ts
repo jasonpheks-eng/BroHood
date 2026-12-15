@@ -277,7 +277,11 @@ export function useStudioGalleryState(
       ]);
 
       if (firestoreRes.status === 'rejected') {
-        console.warn('Studio Gallery Firestore save warning:', firestoreRes.reason);
+        reportGalleryFirestoreError(
+          firestoreRes.reason,
+          'write',
+          `${STUDIO_GALLERY_COLLECTION}/${STUDIO_GALLERY_DOC_ID}`
+        );
       }
 
       if (cloudCallbackRef.current) {

@@ -9,10 +9,12 @@ import {
   deleteDoc,
   query,
   orderBy,
+  limit,
   serverTimestamp,
   getDocFromServer,
   deleteField,
 } from 'firebase/firestore';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { db, auth } from './firebase';
 import { Product, Settings, CartItem, CreatorPost } from './types';
 import {
@@ -79,8 +81,15 @@ import { ProductDetailModal } from './components/pdp/ProductDetailModal';
 import { Storefront } from './components/store/Storefront';
 import { ShopLayout } from './components/shop/ShopLayout';
 import { AdminPanel } from './components/admin/AdminPanel';
-import { AdminLoginModal } from './components/admin/AdminLoginModal';
+import { AdminLoginModal, verifyFirebaseAdminAccess } from './components/admin/AdminLoginModal';
 import { StorefrontPageSkeleton } from './components/common/LoadingSkeletons';
+import { QuickViewOptions } from './components/common/StoreProductCard';
+import {
+  SIGNATURE_TEE_COLORWAYS,
+  SIGNATURE_TEE_PRICE_MWK,
+  normalizeSignatureTeeProduct,
+  resolveProductColorways,
+} from './data/signatureTeeColorways';
 import { updateSupabaseConfig } from './supabase';
 import {
   syncProductToSupabase,
@@ -93,6 +102,7 @@ import {
   subscribeToSupabaseRealtime,
   emitRealtimeBroadcast,
 } from './supabaseSync';
+import { DEFAULT_STORE_WHATSAPP_NUMBER, normalizeStoreWhatsAppNumber } from './utils';
 
 const DEFAULT_SETTINGS: Settings = {
   brandName: 'BROTHERHOOD',
@@ -129,7 +139,7 @@ const DEFAULT_SETTINGS: Settings = {
   aboutUsTitle: 'What Our Merch Means',
   aboutUsText:
     'Every piece in the Brotherhood collection is built to represent unity, resilience, and everyday purpose — heavyweight fabrics engineered to move with you and tell a story beyond apparel.',
-  whatsappNumber: '',
+  whatsappNumber: DEFAULT_STORE_WHATSAPP_NUMBER,
 };
 
 const HERO_PLAYLIST_CACHE_KEY = 'brotherhood_hero_playlist_v1';
@@ -246,84 +256,27 @@ function writeCachedHeroPlaylist(
 
 const SEED_PRODUCTS: Omit<Product, 'id'>[] = [
   {
-    name: 'WHITE T',
-    category: 'SHIRTS',
-    price: 20000,
-    imageColor: '#F8F7F3',
-    imageUrl: '/assets/aistudio/IMG_2388_93cf803d.jpeg',
-    galleryImages: [],
-    collection: 'legacy',
-    variants: [
-      { size: 'S', stock: 12 },
-      { size: 'M', stock: 18 },
-      { size: 'L', stock: 15 },
-      { size: 'XL', stock: 8 },
-    ],
-    totalStock: 53,
-  },
-  {
-    name: 'BLACK T',
-    category: 'SHIRTS',
-    price: 20000,
+    name: 'Signature Graphic T-Shirt',
+    category: 'STREETWEAR / TOPS',
+    price: SIGNATURE_TEE_PRICE_MWK,
     imageColor: '#171717',
-    imageUrl: '/assets/aistudio/IMG_2387_17fe429e.jpeg',
-    galleryImages: [],
+    imageUrl: '/assets/aistudio/7e0f6930-652c-4e49-9fe6-0d4a33a3b510_72c46a0c.webp',
+    galleryImages: [
+      '/assets/aistudio/7e0f6930-652c-4e49-9fe6-0d4a33a3b510_72c46a0c.webp',
+      '/assets/aistudio/265414e4-ca69-4da4-97d2-2faa59fb59c3_3e03dfe8.webp',
+    ],
+    colorways: SIGNATURE_TEE_COLORWAYS,
+    description:
+      'Signature Brotherhood graphic t-shirt featuring the chest box crest and full MMXXIII manifesto back print across 9 official colorways.',
     collection: 'legacy',
     variants: [
-      { size: 'S', stock: 12 },
-      { size: 'M', stock: 18 },
-      { size: 'L', stock: 15 },
-      { size: 'XL', stock: 8 },
+      { size: 'S', stock: 15 },
+      { size: 'M', stock: 25 },
+      { size: 'L', stock: 20 },
+      { size: 'XL', stock: 15 },
+      { size: 'XXL', stock: 10 },
     ],
-    totalStock: 53,
-  },
-  {
-    name: 'BLUE T',
-    category: 'SHIRTS',
-    price: 20000,
-    imageColor: '#1E3A5F',
-    imageUrl: '/assets/aistudio/IMG_2391_ff43ffea.jpeg',
-    galleryImages: [],
-    collection: 'legacy',
-    variants: [
-      { size: 'S', stock: 12 },
-      { size: 'M', stock: 18 },
-      { size: 'L', stock: 15 },
-      { size: 'XL', stock: 8 },
-    ],
-    totalStock: 53,
-  },
-  {
-    name: 'BROWN T',
-    category: 'SHIRTS',
-    price: 20000,
-    imageColor: '#7C5841',
-    imageUrl: '/assets/aistudio/IMG_2390_6edb67c6.jpeg',
-    galleryImages: [],
-    collection: 'legacy',
-    variants: [
-      { size: 'S', stock: 12 },
-      { size: 'M', stock: 18 },
-      { size: 'L', stock: 15 },
-      { size: 'XL', stock: 8 },
-    ],
-    totalStock: 53,
-  },
-  {
-    name: 'PINK T',
-    category: 'SHIRTS',
-    price: 20000,
-    imageColor: '#E89BAE',
-    imageUrl: '/assets/aistudio/IMG_2389_873a2396.jpeg',
-    galleryImages: [],
-    collection: 'legacy',
-    variants: [
-      { size: 'S', stock: 12 },
-      { size: 'M', stock: 18 },
-      { size: 'L', stock: 15 },
-      { size: 'XL', stock: 8 },
-    ],
-    totalStock: 53,
+    totalStock: 85,
   },
   {
     name: 'BLACK CAP',
@@ -368,7 +321,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/brotherhoodbrandxxiii',
     caption: 'Classic White T & Black Trucker Cap styled outdoors.',
-    taggedProductIds: ['MWRX6vWcRYb655g1Ubu6', 'qkzbihclDklNDrlY5mv2'],
+    taggedProductIds: ['signature-graphic-tshirt', 'qkzbihclDklNDrlY5mv2'],
     featured: true,
   },
   {
@@ -378,7 +331,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/brotherhoodbrandxxiii',
     caption: 'Signature Pink T heavyweight logo tee.',
-    taggedProductIds: ['gJoz2Zcf22V4K5TqPpSb'],
+    taggedProductIds: ['signature-graphic-tshirt'],
     featured: true,
   },
   {
@@ -398,7 +351,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/brotherhoodbrandxxiii',
     caption: 'White T studio editorial fit under ambient blue glow.',
-    taggedProductIds: ['MWRX6vWcRYb655g1Ubu6'],
+    taggedProductIds: ['signature-graphic-tshirt'],
     featured: true,
   },
   {
@@ -408,7 +361,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/brotherhoodbrandxxiii',
     caption: 'Black T with crimson vertical script graphic on street walk.',
-    taggedProductIds: ['TIy2N0XNt6w0atOnOW8e'],
+    taggedProductIds: ['signature-graphic-tshirt'],
     featured: true,
   },
   {
@@ -418,7 +371,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/brotherhoodbrandxxiii',
     caption: 'Pink T MMXXIII manifesto back print.',
-    taggedProductIds: ['gJoz2Zcf22V4K5TqPpSb'],
+    taggedProductIds: ['signature-graphic-tshirt'],
     featured: true,
   },
   {
@@ -428,7 +381,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/brotherhoodbrandxxiii',
     caption: 'Brown T MMXXIII manifesto back print.',
-    taggedProductIds: ['iQhAWL0b2aOzMTxfsjD4'],
+    taggedProductIds: ['signature-graphic-tshirt'],
     featured: true,
   },
   {
@@ -448,7 +401,7 @@ const SEED_CREATOR_POSTS: Omit<CreatorPost, 'id'>[] = [
     isVideo: false,
     socialLink: 'https://instagram.com/am_not_themba',
     caption: 'White T MMXXIII back graphic styled on the steps.',
-    taggedProductIds: ['MWRX6vWcRYb655g1Ubu6', 'qkzbihclDklNDrlY5mv2'],
+    taggedProductIds: ['signature-graphic-tshirt', 'qkzbihclDklNDrlY5mv2'],
     featured: true,
   },
   {
@@ -467,10 +420,14 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(() => {
     try {
       const cachedWhatsapp = localStorage.getItem('brotherhood_whatsapp_number');
+      const normalizedWhatsapp = normalizeStoreWhatsAppNumber(cachedWhatsapp);
+      if (cachedWhatsapp && cachedWhatsapp !== normalizedWhatsapp) {
+        localStorage.setItem('brotherhood_whatsapp_number', normalizedWhatsapp);
+      }
       const cachedHero = readCachedHeroPlaylist();
       return {
         ...DEFAULT_SETTINGS,
-        ...(cachedWhatsapp ? { whatsappNumber: cachedWhatsapp } : {}),
+        whatsappNumber: normalizedWhatsapp,
         ...(cachedHero
           ? {
               heroVideoUrls: cachedHero.heroVideoUrls,
@@ -498,10 +455,33 @@ export default function App() {
   });
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [quickViewOptions, setQuickViewOptions] = useState<QuickViewOptions>({});
   const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(() => auth.currentUser);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
+  const isAuthorizedAdminRef = React.useRef(false);
   const handledProductDeepLinkRef = React.useRef(false);
   const latestSettingsTsRef = React.useRef<number>(0);
   const sessionSavedTsRef = React.useRef<number>(0);
+
+  // Firebase Auth Readiness & Admin Authorization Listener
+  useEffect(() => {
+    let active = true;
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      setAuthUser(user);
+      const allowed = await verifyFirebaseAdminAccess(user);
+      if (!active) return;
+      isAuthorizedAdminRef.current = allowed;
+      setIsAuthorizedAdmin(allowed);
+      setAuthReady(true);
+    });
+    return () => {
+      active = false;
+      unsubscribeAuth();
+    };
+  }, []);
 
   // Open Product Detail modal automatically if ?product=<id> link is visited (e.g. from WhatsApp order)
   useEffect(() => {
@@ -662,10 +642,11 @@ export default function App() {
               heroVideoUrls: preservedUrls,
               heroVideoUrl: preservedUrl,
               heroExplicitDefaultReset: false,
-              whatsappNumber:
-                incoming.whatsappNumber !== undefined
+              whatsappNumber: normalizeStoreWhatsAppNumber(
+                incoming.whatsappNumber && incoming.whatsappNumber.trim()
                   ? incoming.whatsappNumber
-                  : prev.whatsappNumber || '',
+                  : prev.whatsappNumber
+              ),
             };
           }
         }
@@ -679,10 +660,11 @@ export default function App() {
             heroVideoUrls: resetUrls,
             heroVideoUrl: defaultHero,
             heroExplicitDefaultReset: true,
-            whatsappNumber:
-              incoming.whatsappNumber !== undefined
+            whatsappNumber: normalizeStoreWhatsAppNumber(
+              incoming.whatsappNumber && incoming.whatsappNumber.trim()
                 ? incoming.whatsappNumber
-                : prev.whatsappNumber || '',
+                : prev.whatsappNumber
+            ),
           };
         }
 
@@ -712,10 +694,11 @@ export default function App() {
           heroVideoUrl: safeUrl,
           heroExplicitDefaultReset:
             !safeUrls.some(isCustomHeroMediaUrl) && safeUrls.some((u) => isDefaultHeroPath(u)),
-          whatsappNumber:
-            incoming.whatsappNumber !== undefined
+          whatsappNumber: normalizeStoreWhatsAppNumber(
+            incoming.whatsappNumber && incoming.whatsappNumber.trim()
               ? incoming.whatsappNumber
-              : prev.whatsappNumber || '',
+              : prev.whatsappNumber
+          ),
         };
       });
 
@@ -728,11 +711,8 @@ export default function App() {
       }
       try {
         if (incoming.whatsappNumber !== undefined) {
-          if (incoming.whatsappNumber) {
-            localStorage.setItem('brotherhood_whatsapp_number', incoming.whatsappNumber);
-          } else {
-            localStorage.removeItem('brotherhood_whatsapp_number');
-          }
+          const normalizedIncomingWa = normalizeStoreWhatsAppNumber(incoming.whatsappNumber);
+          localStorage.setItem('brotherhood_whatsapp_number', normalizedIncomingWa);
         }
       } catch {}
     };
@@ -801,7 +781,13 @@ export default function App() {
             ? rawSingleHero || defaultHero
             : '';
 
-          const merged: Settings = { ...DEFAULT_SETTINGS, ...data };
+          const merged: Settings = {
+            ...DEFAULT_SETTINGS,
+            ...data,
+            whatsappNumber: normalizeStoreWhatsAppNumber(
+              typeof data.whatsappNumber === 'string' ? data.whatsappNumber : undefined
+            ),
+          };
           if (cleanedHeroUrls.length === 0 && !validSingleHeroUrl) {
             const cachedHero = readCachedHeroPlaylist();
             const cachedCustomUrls = (cachedHero?.heroVideoUrls || []).filter(isCustomHeroMediaUrl);
@@ -869,6 +855,18 @@ export default function App() {
           }
     };
 
+    // Validate Firestore connectivity on initial boot
+    async function testConnection() {
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('the client is offline')) {
+          console.error('Please check your Firebase configuration.');
+        }
+      }
+    }
+    void testConnection();
+
     // Fetch master settings directly from Firestore server on initial boot so cached defaults never flash
     getDocFromServer(doc(db, 'settings', 'global'))
       .then((snap) => {
@@ -892,9 +890,11 @@ export default function App() {
         if (snap.exists()) {
           applyFirestoreGlobalData(snap.data(), snap.metadata.fromCache);
         } else {
-          setDoc(doc(db, 'settings', 'global'), DEFAULT_SETTINGS).catch((error) =>
-            handleFirestoreError(error, OperationType.WRITE, 'settings/global')
-          );
+          if (isAuthorizedAdminRef.current) {
+            setDoc(doc(db, 'settings', 'global'), DEFAULT_SETTINGS).catch((error) =>
+              handleFirestoreError(error, OperationType.WRITE, 'settings/global')
+            );
+          }
           if (!snap.metadata.fromCache) {
             markSettingsReady();
           }
@@ -906,16 +906,18 @@ export default function App() {
       }
     );
 
-    // Listen to Products
-    const q = query(collection(db, 'products'), orderBy('createdAt', 'desc'));
+    // Listen to Products (bounded by limit for Firestore quota efficiency)
+    const q = query(collection(db, 'products'), orderBy('createdAt', 'desc'), limit(50));
     const unsubProducts = onSnapshot(
       q,
       (snap) => {
-        const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Product));
+        const loaded = snap.docs.map((d) =>
+          normalizeSignatureTeeProduct({ id: d.id, ...d.data() } as Product)
+        );
         const hasSeededBefore = localStorage.getItem('legacy_db_seeded');
-        if (loaded.length === 0 && !hasSeededBefore && !snap.metadata.fromCache) {
+        if (loaded.length === 0 && !hasSeededBefore && !snap.metadata.fromCache && isAuthorizedAdminRef.current) {
           localStorage.setItem('legacy_db_seeded', 'true');
-          // Seed initial products once on initial empty setup
+          // Seed initial products once on initial empty setup (admin-authenticated only)
           SEED_PRODUCTS.forEach(async (p) => {
             try {
               const ref = await addDoc(collection(db, 'products'), {
@@ -935,9 +937,11 @@ export default function App() {
       (err) => {
         console.warn('Ordered products query failed, falling back:', err);
         unsubProductsFallback = onSnapshot(
-          collection(db, 'products'),
+          query(collection(db, 'products'), limit(50)),
           (snap) => {
-            const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Product));
+            const loaded = snap.docs.map((d) =>
+              normalizeSignatureTeeProduct({ id: d.id, ...d.data() } as Product)
+            );
             setProducts(loaded);
             markProductsReady();
           },
@@ -949,14 +953,14 @@ export default function App() {
       }
     );
 
-    // Listen to Creator Posts
-    const qCreators = query(collection(db, 'creators_club'), orderBy('createdAt', 'desc'));
+    // Listen to Creator Posts (bounded by limit for Firestore quota efficiency)
+    const qCreators = query(collection(db, 'creators_club'), orderBy('createdAt', 'desc'), limit(50));
     const unsubCreators = onSnapshot(
       qCreators,
       (snap) => {
         const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() } as CreatorPost));
         const hasSeededCreators = localStorage.getItem('creators_db_seeded');
-        if (loaded.length === 0 && !hasSeededCreators && !snap.metadata.fromCache) {
+        if (loaded.length === 0 && !hasSeededCreators && !snap.metadata.fromCache && isAuthorizedAdminRef.current) {
           localStorage.setItem('creators_db_seeded', 'true');
           SEED_CREATOR_POSTS.forEach(async (cp) => {
             try {
@@ -976,7 +980,7 @@ export default function App() {
       (err) => {
         console.warn('Creators ordered query failed, falling back:', err);
         unsubCreatorsFallback = onSnapshot(
-          collection(db, 'creators_club'),
+          query(collection(db, 'creators_club'), limit(50)),
           (snap) => {
             const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() } as CreatorPost));
             setCreatorPosts(loaded);
@@ -992,7 +996,8 @@ export default function App() {
     const hydrateFromSupabase = async () => {
       const supa = await fetchSupabaseData();
       if (supa.products && supa.products.length > 0) {
-        setProducts((prev) => (prev.length === 0 ? supa.products! : prev));
+        const normalizedSupaProducts = supa.products.map(normalizeSignatureTeeProduct);
+        setProducts((prev) => (prev.length === 0 ? normalizedSupaProducts : prev));
         setLoading(false);
       } else if (supa.products && supa.products.length === 0 && !hasBackfilledProducts) {
         hasBackfilledProducts = true;
@@ -1043,7 +1048,7 @@ export default function App() {
         applySupabaseSettings(supaSettings);
       },
       onProducts: (supaProducts) => {
-        setProducts(supaProducts);
+        setProducts(supaProducts.map(normalizeSignatureTeeProduct));
         setLoading(false);
       },
       onCreators: (supaCreators) => {
@@ -1070,27 +1075,81 @@ export default function App() {
     };
   }, []);
 
+  const handleOpenQuickView = (product: Product, options?: QuickViewOptions) => {
+    setQuickViewOptions(options || {});
+    setQuickViewProduct(product);
+  };
+
   // Cart Handlers
-  const handleAddToCart = (product: Product, size: string = 'M', quantity: number = 1) => {
+  const handleAddToCart = (
+    product: Product,
+    size?: string,
+    quantity: number = 1,
+    selectedColor?: string,
+    imageUrlOverride?: string
+  ) => {
+    const productColorways = resolveProductColorways(product);
+    const resolvedColor =
+      selectedColor || (productColorways.length > 0 ? productColorways[0].name : undefined);
+    const resolvedImage =
+      imageUrlOverride ||
+      (productColorways.length > 0
+        ? (
+            productColorways.find((c) => c.name === resolvedColor) || productColorways[0]
+          ).frontImage
+        : product.imageUrl);
+    const resolvedSize =
+      size ||
+      (product.variants && product.variants.some((v) => v.size === 'M' && v.stock > 0)
+        ? 'M'
+        : product.variants && product.variants.length > 0
+        ? product.variants[0].size
+        : 'M');
+    const normalizedColor = resolvedColor || '';
+
     setCart((prev) => {
       const existingIdx = prev.findIndex(
-        (item) => item.id === product.id && item.selectedSize === size
+        (item) =>
+          item.id === product.id &&
+          item.selectedSize === resolvedSize &&
+          (item.selectedColor || '') === normalizedColor
       );
       if (existingIdx >= 0) {
         const copy = [...prev];
-        copy[existingIdx].quantity += quantity;
+        copy[existingIdx] = {
+          ...copy[existingIdx],
+          quantity: copy[existingIdx].quantity + quantity,
+        };
         return copy;
       }
-      return [...prev, { ...product, quantity, selectedSize: size }];
+      return [
+        ...prev,
+        {
+          ...product,
+          imageUrl: resolvedImage,
+          quantity,
+          selectedSize: resolvedSize,
+          ...(resolvedColor ? { selectedColor: resolvedColor } : {}),
+        },
+      ];
     });
     setIsCartOpen(true);
   };
 
-  const handleUpdateQuantity = (productId: string, delta: number, size?: string) => {
+  const handleUpdateQuantity = (
+    productId: string,
+    delta: number,
+    size?: string,
+    color?: string
+  ) => {
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.id === productId && (!size || item.selectedSize === size)) {
+          if (
+            item.id === productId &&
+            (!size || item.selectedSize === size) &&
+            (color === undefined || (item.selectedColor || '') === (color || ''))
+          ) {
             const nextQty = item.quantity + delta;
             return nextQty > 0 ? { ...item, quantity: nextQty } : null;
           }
@@ -1100,9 +1159,16 @@ export default function App() {
     );
   };
 
-  const handleRemoveItem = (productId: string, size?: string) => {
+  const handleRemoveItem = (productId: string, size?: string, color?: string) => {
     setCart((prev) =>
-      prev.filter((item) => !(item.id === productId && (!size || item.selectedSize === size)))
+      prev.filter(
+        (item) =>
+          !(
+            item.id === productId &&
+            (!size || item.selectedSize === size) &&
+            (color === undefined || (item.selectedColor || '') === (color || ''))
+          )
+      )
     );
   };
 
@@ -1124,16 +1190,47 @@ export default function App() {
     return val;
   };
 
+  const normalizeHexColor = (val: string | undefined, fallback: string) => {
+    const candidate = (val || '').trim();
+    return /^#[0-9A-Fa-f]{6}$/.test(candidate) ? candidate : fallback;
+  };
+
   // Admin Firestore & Supabase Actions
   const handleSaveProduct = async (product: Product) => {
     const cleanProduct = stripUndefined(product);
-    const { id, ...data } = cleanProduct;
+    const { id, ...rawData } = cleanProduct;
+    const data = {
+      ...rawData,
+      name: String(rawData.name || 'Garment').trim().slice(0, 140),
+      category: String(rawData.category || 'STREETWEAR / TOPS').trim().slice(0, 60),
+      price: Math.max(0, Math.min(100000000, Number(rawData.price) || 0)),
+      imageColor: normalizeHexColor(rawData.imageColor, '#171717'),
+      collection: rawData.collection === 'featured' ? 'featured' : 'legacy',
+      ...(rawData.description !== undefined
+        ? { description: String(rawData.description).slice(0, 2000) }
+        : {}),
+      ...(rawData.imageUrl !== undefined
+        ? { imageUrl: String(rawData.imageUrl).slice(0, 200000) }
+        : {}),
+      ...(Array.isArray(rawData.galleryImages)
+        ? { galleryImages: rawData.galleryImages.slice(0, 30) }
+        : {}),
+      ...(Array.isArray(rawData.colorways)
+        ? { colorways: rawData.colorways.slice(0, 30) }
+        : {}),
+      ...(Array.isArray(rawData.details)
+        ? { details: rawData.details.slice(0, 30) }
+        : {}),
+      ...(Array.isArray(rawData.variants)
+        ? { variants: rawData.variants.slice(0, 20) }
+        : {}),
+    };
     try {
       let savedId = id;
       if (id) {
         const [firestoreRes] = await Promise.allSettled([
           updateDoc(doc(db, 'products', id), data as any),
-          syncProductToSupabase({ ...cleanProduct, id }),
+          syncProductToSupabase({ ...cleanProduct, ...data, id } as Product),
         ]);
         if (firestoreRes.status === 'rejected') {
           throw firestoreRes.reason;
@@ -1144,7 +1241,7 @@ export default function App() {
           createdAt: serverTimestamp(),
         });
         savedId = docRef.id;
-        await syncProductToSupabase({ ...cleanProduct, id: savedId });
+        await syncProductToSupabase({ ...cleanProduct, ...data, id: savedId } as Product);
       }
     } catch (error) {
       handleFirestoreError(error, id ? OperationType.UPDATE : OperationType.CREATE, id ? `products/${id}` : 'products');
@@ -1168,6 +1265,17 @@ export default function App() {
     sessionSavedTsRef.current = savedAt;
     const cleanSettings = {
       ...(settingsWithoutGallery as Settings),
+      brandName: String(settingsWithoutGallery.brandName || DEFAULT_SETTINGS.brandName)
+        .trim()
+        .slice(0, 100),
+      primaryColor: normalizeHexColor(
+        settingsWithoutGallery.primaryColor,
+        DEFAULT_SETTINGS.primaryColor
+      ),
+      backgroundColor: normalizeHexColor(
+        settingsWithoutGallery.backgroundColor,
+        DEFAULT_SETTINGS.backgroundColor
+      ),
       settingsUpdatedAt: savedAt,
     };
 
@@ -1432,8 +1540,10 @@ export default function App() {
       {/* Main View Router */}
       <main className="flex-grow">
         {view === 'admin' ? (
-          sessionStorage.getItem('brotherhood_admin_unlocked') === 'true' ||
-          localStorage.getItem('brotherhood_admin_unlocked') === 'true' ? (
+          authReady &&
+          isAuthorizedAdmin &&
+          (sessionStorage.getItem('brotherhood_admin_unlocked') === 'true' ||
+            localStorage.getItem('brotherhood_admin_unlocked') === 'true') ? (
             <AdminPanel
               products={products}
               settings={settings}
@@ -1460,13 +1570,13 @@ export default function App() {
               </div>
               <h2 className="text-xl font-black uppercase tracking-tight mb-2">Admin Portal Locked</h2>
               <p className="text-xs text-zinc-500 font-mono uppercase tracking-widest mb-6">
-                Password authentication required to manage storefront.
+                Firebase Google authentication required to manage storefront.
               </p>
               <button
                 onClick={() => setIsAdminLoginOpen(true)}
                 className="bg-black text-white px-8 py-3 text-xs font-black uppercase tracking-[0.2em] hover:bg-zinc-800 transition-colors"
               >
-                Enter Password
+                Sign In To Unlock
               </button>
             </div>
           )
@@ -1476,8 +1586,8 @@ export default function App() {
             isLoadingProducts={isLoadingProducts}
             settings={settings}
             initialCategory={initialShopCategory}
-            onAddToCart={(p, s) => handleAddToCart(p, s || 'M', 1)}
-            onQuickView={setQuickViewProduct}
+            onAddToCart={(p, s, color, img) => handleAddToCart(p, s, 1, color, img)}
+            onQuickView={handleOpenQuickView}
             onBackToHome={() => {
               window.history.replaceState(null, '', window.location.pathname + window.location.search);
               setInitialShopCategory('all');
@@ -1491,8 +1601,8 @@ export default function App() {
             products={products}
             isLoadingProducts={isLoadingProducts}
             creatorPosts={creatorPosts}
-            onAddToCart={(p, s) => handleAddToCart(p, s || 'M', 1)}
-            onQuickView={setQuickViewProduct}
+            onAddToCart={(p, s, color, img) => handleAddToCart(p, s, 1, color, img)}
+            onQuickView={handleOpenQuickView}
             onNavigateToShop={(category) => {
               setInitialShopCategory(category ? category.toUpperCase() : 'all');
               setView('shop');
@@ -1530,8 +1640,11 @@ export default function App() {
       {/* Rich Product Detail Modal (PDP) */}
       <ProductDetailModal
         product={quickViewProduct}
+        initialColorName={quickViewOptions.initialColorName}
+        initialViewSide={quickViewOptions.initialViewSide}
         onClose={() => {
           setQuickViewProduct(null);
+          setQuickViewOptions({});
           const params = new URLSearchParams(window.location.search);
           if (params.has('product')) {
             params.delete('product');
@@ -1543,12 +1656,14 @@ export default function App() {
             window.history.replaceState(null, '', nextUrl);
           }
         }}
-        onAddToCart={(p, s, q) => handleAddToCart(p, s, q)}
+        onAddToCart={(p, s, q, color, img) => handleAddToCart(p, s, q, color, img)}
       />
 
       {/* Admin Authentication Gate Modal */}
       <AdminLoginModal
         isOpen={isAdminLoginOpen}
+        currentUser={authUser}
+        isAuthorizedAdmin={isAuthorizedAdmin}
         onClose={() => setIsAdminLoginOpen(false)}
         onSuccess={() => {
           setIsAdminLoginOpen(false);

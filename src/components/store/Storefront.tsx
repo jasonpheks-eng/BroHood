@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Product, Settings, CreatorPost } from '../../types';
-import { StoreProductCard } from '../common/StoreProductCard';
+import { StoreProductCard, QuickViewOptions } from '../common/StoreProductCard';
 import { CreatorsClubSection } from '../creators/CreatorsClubSection';
 import { ResolvedImage } from '../common/ResolvedMedia';
 import { StudioGallery } from '../gallery/StudioGallery';
@@ -13,8 +13,13 @@ interface StorefrontProps {
   products: Product[];
   isLoadingProducts?: boolean;
   creatorPosts: CreatorPost[];
-  onAddToCart: (product: Product, size?: string) => void;
-  onQuickView: (product: Product) => void;
+  onAddToCart: (
+    product: Product,
+    size?: string,
+    selectedColor?: string,
+    imageUrlOverride?: string
+  ) => void;
+  onQuickView: (product: Product, options?: QuickViewOptions) => void;
   onNavigateToShop: (category?: string) => void;
   onSubmitPost: (post: Omit<CreatorPost, 'id' | 'createdAt'>) => Promise<void>;
 }
@@ -119,6 +124,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                       onAddToCart={onAddToCart}
                       onQuickView={onQuickView}
                       onCategoryClick={(category) => onNavigateToShop(category)}
+                      hideColorSwatches
                     />
                   </div>
                 ))}

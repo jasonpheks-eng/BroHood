@@ -1,36 +1,91 @@
 import React, { useState } from 'react';
-import { Lock, X, Check, ShieldAlert, Eye, EyeOff } from 'lucide-react';
+import { Lock, X, ShieldAlert, LogOut, ArrowRight, Loader2 } from 'lucide-react';
+import { User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, googleProvider, signInWithPopup, signOut } from '../../firebase';
+
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'wtlmerch@gmail.com';
+
+export async function verifyFirebaseAdminAccess(user: User | null): Promise<boolean> {
+  if (!user) return false;
+  if (
+    user.emailVerified &&
+    user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+  ) {
+    return true;
+  }
+  try {
+    const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+    return adminSnap.exists();
+  } catch {
+    return false;
+  }
+}
 
 interface AdminLoginModalProps {
   isOpen: boolean;
+  currentUser: User | null;
+  isAuthorizedAdmin: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
+  currentUser,
+  isAuthorizedAdmin,
   onClose,
   onSuccess,
 }) => {
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const sanitized = password.trim();
-    if (sanitized === 'bro4life' || sanitized.toLowerCase() === 'bro4life' || sanitized === 'Brohod1234') {
+  const unlockAndEnter = () => {
+    try {
+      sessionStorage.setItem('brotherhood_admin_unlocked', 'true');
+      localStorage.setItem('brotherhood_admin_unlocked', 'true');
+    } catch {}
+    setErrorMsg(null);
+    onSuccess();
+  };
+
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const allowed = await verifyFirebaseAdminAccess(result.user);
+      if (allowed) {
+        unlockAndEnter();
+      } else {
+        setErrorMsg(
+          `Signed in as ${result.user.email || 'unknown account'}, which does not have store admin permissions.`
+        );
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Google sign-in could not be completed.';
+      if (!message.includes('popup-closed-by-user')) {
+        setErrorMsg(message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      await signOut(auth);
       try {
-        sessionStorage.setItem('brotherhood_admin_unlocked', 'true');
-        localStorage.setItem('brotherhood_admin_unlocked', 'true');
+        sessionStorage.removeItem('brotherhood_admin_unlocked');
+        localStorage.removeItem('brotherhood_admin_unlocked');
       } catch {}
-      setError(false);
-      setPassword('');
-      onSuccess();
-    } else {
-      setError(true);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -48,69 +103,104 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           <X size={18} />
         </button>
 
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 mb-5">
           <div className="w-10 h-10 bg-black text-white flex items-center justify-center shrink-0">
             <Lock size={18} />
           </div>
           <div>
             <h3 className="text-base font-black uppercase tracking-tight">Admin Authentication</h3>
             <p className="text-[10px] text-zinc-500 font-mono uppercase tracking-widest mt-0.5">
-              Secure Management Console
+              Firebase Verified Store Management
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1.5">
-              Admin Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoFocus
-                placeholder="Enter admin password..."
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (error) setError(false);
-                }}
-                className="w-full border border-zinc-300 p-3 pr-10 text-xs font-mono tracking-widest focus:outline-none focus:border-black bg-zinc-50"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-black transition-colors"
-                title={showPassword ? 'Hide password' : 'Show password'}
-                aria-label="Toggle password visibility"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
+        <div className="space-y-4">
+          {currentUser && isAuthorizedAdmin ? (
+            <div className="space-y-4">
+              <div className="border border-zinc-200 bg-zinc-50 p-3.5 text-xs">
+                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1">
+                  Signed In As Admin
+                </p>
+                <p className="font-mono font-bold text-black break-all">{currentUser.email}</p>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={loading}
+                  className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-600 hover:text-black border border-zinc-300 inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  <LogOut size={14} />
+                  <span>Switch Account</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={unlockAndEnter}
+                  className="bg-black text-white hover:bg-zinc-800 px-6 py-2.5 text-xs font-black uppercase tracking-[0.18em] transition-colors inline-flex items-center gap-2 shadow-md"
+                >
+                  <span>Open Admin</span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
             </div>
-            {error && (
-              <p className="flex items-center gap-1.5 text-[10px] font-bold text-rose-600 mt-1.5 uppercase">
-                <ShieldAlert size={12} /> Incorrect password. Try again.
+          ) : (
+            <>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                Sign in with your authorized Google account to manage products, studio gallery
+                media, and store settings in Firebase.
               </p>
-            )}
-          </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-black"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="bg-black text-white hover:bg-zinc-800 px-6 py-2.5 text-xs font-black uppercase tracking-[0.2em] transition-colors flex items-center gap-2 shadow-md"
-            >
-              <Check size={14} /> Unlock Admin
-            </button>
-          </div>
-        </form>
+              {currentUser && !isAuthorizedAdmin && (
+                <div className="border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 space-y-2">
+                  <p className="font-bold">
+                    Signed in as {currentUser.email || 'another account'} (not an authorized admin).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={loading}
+                    className="text-[11px] font-black uppercase tracking-wider underline hover:text-rose-900"
+                  >
+                    Sign out and switch Google account
+                  </button>
+                </div>
+              )}
+
+              {errorMsg && (
+                <p className="flex items-start gap-2 text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 p-3">
+                  <ShieldAlert size={14} className="shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-black"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={loading}
+                  className="bg-black text-white hover:bg-zinc-800 px-6 py-2.5 text-xs font-black uppercase tracking-[0.18em] transition-colors inline-flex items-center gap-2 shadow-md disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Signing In...</span>
+                    </>
+                  ) : (
+                    <span>Sign In With Google</span>
+                  )}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

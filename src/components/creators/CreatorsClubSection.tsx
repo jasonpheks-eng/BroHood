@@ -70,7 +70,7 @@ const CreatorPostCard: React.FC<{
   const inferFallbackCategory = (): string => {
     const text = `${post.caption || ''} ${post.creatorName || ''}`.toLowerCase();
     if (/\bcap|hat|trucker|beanie\b/.test(text)) return 'CAPS';
-    if (/\bshirt|tee|fit|top\b/.test(text)) return 'SHIRTS';
+    if (/\bshirt|tee|fit|top\b/.test(text)) return 'STREETWEAR / TOPS';
     return 'all';
   };
 
@@ -101,7 +101,7 @@ const CreatorPostCard: React.FC<{
 
         {/* Content Callout */}
         <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5 flex flex-col justify-end text-white z-10">
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-black tracking-wider uppercase text-white line-clamp-1">
                 {post.creatorName}
@@ -121,12 +121,6 @@ const CreatorPostCard: React.FC<{
               </a>
             )}
           </div>
-
-          {post.caption && (
-            <p className="text-[11px] text-white/70 line-clamp-2 font-light mb-3">
-              "{post.caption}"
-            </p>
-          )}
 
           {/* Action Row */}
           <div className="flex items-center justify-between pt-2 border-t border-white/10 gap-2">

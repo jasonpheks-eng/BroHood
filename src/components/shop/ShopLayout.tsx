@@ -1,24 +1,30 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, SlidersHorizontal, ArrowLeft } from 'lucide-react';
 import { Product, Settings } from '../../types';
-import { StoreProductCard } from '../common/StoreProductCard';
+import { StoreProductCard, QuickViewOptions } from '../common/StoreProductCard';
 import { Helmet } from '../common/Helmet';
 import { ProductGridSkeleton } from '../common/LoadingSkeletons';
+import { resolveProductColorways } from '../../data/signatureTeeColorways';
 
 interface ShopLayoutProps {
   products: Product[];
   isLoadingProducts?: boolean;
   settings: Settings;
   initialCategory?: string;
-  onAddToCart: (product: Product, size?: string) => void;
-  onQuickView: (product: Product) => void;
+  onAddToCart: (
+    product: Product,
+    size?: string,
+    selectedColor?: string,
+    imageUrlOverride?: string
+  ) => void;
+  onQuickView: (product: Product, options?: QuickViewOptions) => void;
   onBackToHome: () => void;
 }
 
 const STANDARD_CATEGORIES = [
   'CAPS',
   'LONG SLEEVES',
-  'SHIRTS',
+  'STREETWEAR / TOPS',
   'SHORTS',
   'HOODIES',
   'PANTS',
@@ -66,7 +72,10 @@ export const ShopLayout: React.FC<ShopLayoutProps> = ({
           const q = searchQuery.toLowerCase();
           const matchName = p.name.toLowerCase().includes(q);
           const matchCat = p.category.toLowerCase().includes(q);
-          if (!matchName && !matchCat) return false;
+          const matchColor = resolveProductColorways(p).some((cw) =>
+            cw.name.toLowerCase().includes(q)
+          );
+          if (!matchName && !matchCat && !matchColor) return false;
         }
         return true;
       })

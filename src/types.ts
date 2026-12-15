@@ -3,6 +3,14 @@ export interface ProductVariant {
   stock: number;
 }
 
+export interface ProductColorway {
+  name: string;
+  slug: string;
+  hex: string;
+  frontImage: string;
+  backImage: string;
+}
+
 export interface Product {
   id?: string;
   name: string;
@@ -11,6 +19,7 @@ export interface Product {
   imageColor: string;
   imageUrl?: string;
   galleryImages?: string[];
+  colorways?: ProductColorway[];
   description?: string;
   details?: string[];
   variants?: ProductVariant[];
@@ -135,6 +144,7 @@ export interface Settings {
 export interface CartItem extends Product {
   quantity: number;
   selectedSize?: string;
+  selectedColor?: string;
 }
 
 export interface CreatorPost {

@@ -7,7 +7,10 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatPrice(price: number): string {
-  return `MK ${Number(price).toFixed(2)}`;
+  return `MK ${Number(price).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function getDefaultSocialLinks(brandName?: string): SocialLinkItem[] {
@@ -80,22 +83,41 @@ export function formatWhatsAppDigits(rawNumber?: string): string {
   return digits;
 }
 
-export function resolveStoreWhatsAppDigits(settings?: Partial<Settings>): string {
-  if (!settings) return '';
-  const primary = formatWhatsAppDigits(settings.whatsappNumber);
-  if (primary) return primary;
+export const DEFAULT_STORE_WHATSAPP_NUMBER = '+265999344589';
 
-  const socialLinks = settings.socialLinks || [];
-  for (const item of socialLinks) {
-    const label = `${item.platform || ''} ${item.url || ''}`.toLowerCase();
-    if (label.includes('whatsapp') || label.includes('wa.me')) {
-      const fromUrl = formatWhatsAppDigits(item.url);
-      if (fromUrl) return fromUrl;
-      const fromTag = formatWhatsAppDigits(item.tag);
-      if (fromTag) return fromTag;
+const STALE_MISTYPED_WHATSAPP_DIGITS = '254999344589';
+
+export function normalizeStoreWhatsAppNumber(rawNumber?: string | null): string {
+  const trimmed = (rawNumber || '').trim();
+  if (!trimmed) return DEFAULT_STORE_WHATSAPP_NUMBER;
+  const digits = formatWhatsAppDigits(trimmed);
+  if (!digits || digits === STALE_MISTYPED_WHATSAPP_DIGITS) {
+    return DEFAULT_STORE_WHATSAPP_NUMBER;
+  }
+  return trimmed;
+}
+
+export function resolveStoreWhatsAppDigits(settings?: Partial<Settings>): string {
+  if (settings) {
+    const primary = formatWhatsAppDigits(settings.whatsappNumber);
+    if (primary) {
+      return primary === STALE_MISTYPED_WHATSAPP_DIGITS
+        ? formatWhatsAppDigits(DEFAULT_STORE_WHATSAPP_NUMBER)
+        : primary;
+    }
+
+    const socialLinks = settings.socialLinks || [];
+    for (const item of socialLinks) {
+      const label = `${item.platform || ''} ${item.url || ''}`.toLowerCase();
+      if (label.includes('whatsapp') || label.includes('wa.me')) {
+        const fromUrl = formatWhatsAppDigits(item.url);
+        if (fromUrl && fromUrl !== STALE_MISTYPED_WHATSAPP_DIGITS) return fromUrl;
+        const fromTag = formatWhatsAppDigits(item.tag);
+        if (fromTag && fromTag !== STALE_MISTYPED_WHATSAPP_DIGITS) return fromTag;
+      }
     }
   }
-  return '';
+  return formatWhatsAppDigits(DEFAULT_STORE_WHATSAPP_NUMBER);
 }
 
 export function buildWhatsAppDirectUrl(digits: string, message: string): string {

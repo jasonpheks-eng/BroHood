@@ -9,8 +9,8 @@ interface CartDrawerProps {
   onClose: () => void;
   cart: CartItem[];
   settings: Settings;
-  onUpdateQuantity: (id: string, delta: number, size?: string) => void;
-  onRemoveItem: (id: string, size?: string) => void;
+  onUpdateQuantity: (id: string, delta: number, size?: string, color?: string) => void;
+  onRemoveItem: (id: string, size?: string, color?: string) => void;
   onClearCart: () => void;
 }
 
@@ -62,8 +62,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           ? `${baseOrigin}/?product=${encodeURIComponent(item.id)}`
           : '';
       const photoUrl = getPublicImageUrl(item.imageUrl);
+      const detailsParts = [
+        item.selectedColor ? `Color: ${item.selectedColor}` : null,
+        `Size: ${item.selectedSize || 'OS'}`,
+      ]
+        .filter(Boolean)
+        .join(', ');
       const itemLines = [
-        `${idx + 1}. ${item.name} (Size: ${item.selectedSize || 'OS'}) x${item.quantity} — ${formatPrice(
+        `${idx + 1}. ${item.name} (${detailsParts}) x${item.quantity} — ${formatPrice(
           item.price * item.quantity
         )}`,
       ];
@@ -143,7 +149,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           ) : (
             cart.map((item, idx) => (
-              <div key={`${item.id}-${item.selectedSize || 'default'}-${idx}`} className="py-4 flex gap-4">
+              <div
+                key={`${item.id}-${item.selectedColor || 'default'}-${item.selectedSize || 'default'}-${idx}`}
+                className="py-4 flex gap-4"
+              >
                 {/* Thumbnail */}
                 <div className="w-20 h-24 bg-zinc-100 overflow-hidden shrink-0 border border-zinc-200">
                   {item.imageUrl ? (
@@ -166,7 +175,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.name}
                       </h4>
                       <button
-                        onClick={() => onRemoveItem(item.id || '', item.selectedSize)}
+                        onClick={() => onRemoveItem(item.id || '', item.selectedSize, item.selectedColor)}
                         className="text-zinc-400 hover:text-black transition-colors"
                         aria-label="Remove item"
                       >
@@ -174,7 +183,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
+                      {item.selectedColor && (
+                        <>
+                          <span>Color: {item.selectedColor}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       <span>Size: {item.selectedSize || 'OS'}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums text-black">{formatPrice(item.price)}</span>
@@ -185,7 +200,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex items-center justify-between pt-2">
                     <div className="flex items-center border border-zinc-200 h-7 px-2">
                       <button
-                        onClick={() => onUpdateQuantity(item.id || '', -1, item.selectedSize)}
+                        onClick={() =>
+                          onUpdateQuantity(item.id || '', -1, item.selectedSize, item.selectedColor)
+                        }
                         className="px-1 text-xs font-bold text-zinc-500 hover:text-black"
                       >
                         -
@@ -194,7 +211,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.quantity}
                       </span>
                       <button
-                        onClick={() => onUpdateQuantity(item.id || '', 1, item.selectedSize)}
+                        onClick={() =>
+                          onUpdateQuantity(item.id || '', 1, item.selectedSize, item.selectedColor)
+                        }
                         className="px-1 text-xs font-bold text-zinc-500 hover:text-black"
                       >
                         +
