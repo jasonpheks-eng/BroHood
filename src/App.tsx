@@ -1526,7 +1526,9 @@ export default function App() {
             return;
           }
           if (nextView === 'shop') {
-            setInitialShopCategory('all');
+            setView('store');
+            scrollToSection('collection-section');
+            return;
           }
           setView(nextView);
         }}
@@ -1580,21 +1582,6 @@ export default function App() {
               </button>
             </div>
           )
-        ) : view === 'shop' ? (
-          <ShopLayout
-            products={products}
-            isLoadingProducts={isLoadingProducts}
-            settings={settings}
-            initialCategory={initialShopCategory}
-            onAddToCart={(p, s, color, img) => handleAddToCart(p, s, 1, color, img)}
-            onQuickView={handleOpenQuickView}
-            onBackToHome={() => {
-              window.history.replaceState(null, '', window.location.pathname + window.location.search);
-              setInitialShopCategory('all');
-              setView('store');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
         ) : (
           <Storefront
             settings={settings}
@@ -1603,10 +1590,8 @@ export default function App() {
             creatorPosts={creatorPosts}
             onAddToCart={(p, s, color, img) => handleAddToCart(p, s, 1, color, img)}
             onQuickView={handleOpenQuickView}
-            onNavigateToShop={(category) => {
-              setInitialShopCategory(category ? category.toUpperCase() : 'all');
-              setView('shop');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+            onNavigateToShop={() => {
+              scrollToSection('collection-section');
             }}
             onSubmitPost={handleSaveCreatorPost}
           />
@@ -1619,9 +1604,12 @@ export default function App() {
           settings={settings}
           onNavigate={(target) => {
             window.history.replaceState(null, '', window.location.pathname + window.location.search);
-            if (target === 'shop') setInitialShopCategory('all');
-            setView(target);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setView('store');
+            if (target === 'shop') {
+              scrollToSection('collection-section');
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
           }}
         />
       )}

@@ -35,9 +35,40 @@ export const Storefront: React.FC<StorefrontProps> = ({
   onSubmitPost,
 }) => {
   const [legacySort, setLegacySort] = useState<'newest' | 'price-asc' | 'price-desc'>('newest');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const { galleryState } = useStudioGalleryState('brotherhood_studio_gallery_v1', {
     cloudState: settings.studioGallery,
   });
+
+  const scrollToCollectionItems = () => {
+    const el = document.getElementById('collection-items');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const allCategories = React.useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      const cat = (p.category || '').trim().toUpperCase();
+      if (cat) set.add(cat);
+    });
+    return Array.from(set).sort();
+  }, [products]);
+
+  const displayedProducts = React.useMemo(() => {
+    let list = [...products];
+    if (selectedCategory !== 'all') {
+      list = list.filter(
+        (p) => (p.category || '').trim().toUpperCase() === selectedCategory.toUpperCase()
+      );
+    }
+    return list.sort((a, b) => {
+      if (legacySort === 'price-asc') return a.price - b.price;
+      if (legacySort === 'price-desc') return b.price - a.price;
+      return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+    });
+  }, [products, selectedCategory, legacySort]);
 
   return (
     <div className="w-full max-w-full overflow-x-clip">
@@ -69,13 +100,15 @@ export const Storefront: React.FC<StorefrontProps> = ({
           color: settings.legacySectionTextColor || undefined,
         }}
       >
-        <div className="flex flex-col items-center justify-center mb-12 gap-4 text-center">
+        <div className="flex flex-col items-center justify-center mb-10 gap-4 text-center">
           <button
-            onClick={() => onNavigateToShop()}
+            type="button"
+            onClick={scrollToCollectionItems}
             style={{ fontSize: '10px' }}
-            className="bg-black text-white px-8 py-3.5 rounded-none font-black uppercase tracking-widest hover:bg-zinc-800 transition-all shadow-md"
+            className="bg-black text-white px-8 py-3.5 rounded-none font-black uppercase tracking-widest hover:bg-zinc-800 transition-all shadow-md cursor-pointer inline-flex items-center gap-2"
           >
-            Explore the Shop
+            <span>Explore Collection</span>
+            <span aria-hidden="true">↓</span>
           </button>
           <h2
             className="text-[11px] font-black uppercase tracking-[0.2em] font-sans"
@@ -85,16 +118,44 @@ export const Storefront: React.FC<StorefrontProps> = ({
           </h2>
         </div>
 
-        {/* Sort Bar */}
-        <div className="flex justify-end items-center mb-6">
-          <div className="flex items-center gap-4">
+        {/* Category Filters & Sort Bar */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-4 border-b border-zinc-100">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+                selectedCategory === 'all'
+                  ? 'bg-black text-white'
+                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-black'
+              }`}
+            >
+              All Pieces
+            </button>
+            {allCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+                  selectedCategory.toUpperCase() === cat.toUpperCase()
+                    ? 'bg-black text-white'
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-black'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-4 shrink-0 self-end sm:self-auto">
             <label className="text-[9px] font-black uppercase tracking-widest opacity-40">
               Sort
             </label>
             <select
               value={legacySort}
               onChange={(e) => setLegacySort(e.target.value as any)}
-              className="bg-transparent border-b border-zinc-200 py-1 text-[9px] font-black uppercase tracking-widest focus:outline-none focus:border-black transition-all"
+              className="bg-transparent border-b border-zinc-200 py-1 text-[9px] font-black uppercase tracking-widest focus:outline-none focus:border-black transition-all cursor-pointer"
             >
               <option value="newest">Newest</option>
               <option value="price-asc">Price: Low-High</option>
@@ -104,30 +165,30 @@ export const Storefront: React.FC<StorefrontProps> = ({
         </div>
 
         {/* Responsive Collection Grid — shows all products on main page */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 pb-8">
+        <div
+          id="collection-items"
+          className="scroll-mt-28 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 pb-8"
+        >
           {isLoadingProducts && products.length === 0
             ? Array.from({ length: 8 }).map((_, idx) => (
                 <div key={idx}>
                   <ProductCardSkeleton />
                 </div>
               ))
-            : [...products]
-                .sort((a, b) => {
-                  if (legacySort === 'price-asc') return a.price - b.price;
-                  if (legacySort === 'price-desc') return b.price - a.price;
-                  return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
-                })
-                .map((product) => (
-                  <div key={product.id}>
-                    <StoreProductCard
-                      product={product}
-                      onAddToCart={onAddToCart}
-                      onQuickView={onQuickView}
-                      onCategoryClick={(category) => onNavigateToShop(category)}
-                      hideColorSwatches
-                    />
-                  </div>
-                ))}
+            : displayedProducts.map((product) => (
+                <div key={product.id}>
+                  <StoreProductCard
+                    product={product}
+                    onAddToCart={onAddToCart}
+                    onQuickView={onQuickView}
+                    onCategoryClick={(category) => {
+                      setSelectedCategory(category);
+                      scrollToCollectionItems();
+                    }}
+                    hideColorSwatches
+                  />
+                </div>
+              ))}
         </div>
       </section>
 
@@ -138,7 +199,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
         creatorPosts={creatorPosts}
         onQuickView={onQuickView}
         onAddToCart={onAddToCart}
-        onNavigateToShop={onNavigateToShop}
+        onNavigateToShop={scrollToCollectionItems}
         onSubmitPost={onSubmitPost}
       />
 
@@ -146,7 +207,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
       <StudioGallery
         state={galleryState}
         brandName={settings.brandName || 'BROTHERHOOD'}
-        onExploreClick={() => onNavigateToShop()}
+        onExploreClick={scrollToCollectionItems}
       />
 
       {/* 5. About Us Section */}
@@ -195,8 +256,9 @@ export const Storefront: React.FC<StorefrontProps> = ({
               </p>
               <div>
                 <button
-                  onClick={() => onNavigateToShop()}
-                  className="border border-white/25 text-white px-6 py-2.5 text-[10px] font-black tracking-[0.2em] uppercase hover:bg-white hover:text-black transition-colors rounded-none"
+                  type="button"
+                  onClick={scrollToCollectionItems}
+                  className="border border-white/25 text-white px-6 py-2.5 text-[10px] font-black tracking-[0.2em] uppercase hover:bg-white hover:text-black transition-colors rounded-none cursor-pointer"
                 >
                   Shop Collection
                 </button>

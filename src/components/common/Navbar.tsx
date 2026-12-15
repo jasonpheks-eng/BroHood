@@ -26,9 +26,18 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleNavClick = (target: string) => {
     setMobileMenuOpen(false);
-    if (target === 'shop') {
-      onChangeView('shop');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (target === 'shop' || target === 'collection-section') {
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      if (activeView !== 'store') {
+        onChangeView('store');
+        setTimeout(() => {
+          if (onScrollToSection) onScrollToSection('collection-section');
+        }, 100);
+      } else {
+        if (onScrollToSection) onScrollToSection('collection-section');
+      }
     } else if (target === 'admin') {
       if (activeView === 'admin') {
         onChangeView('store');

@@ -126,7 +126,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[150] flex items-center justify-center p-4 md:p-8 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[150] flex items-start sm:items-center justify-center p-3 pt-14 pb-8 sm:p-6 md:p-8 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+      style={{
+        paddingTop: 'max(3.5rem, calc(env(safe-area-inset-top, 0px) + 1rem))',
+        paddingBottom: 'max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))',
+      }}
       onClick={onClose}
     >
       <Helmet
@@ -151,24 +155,24 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         }}
       />
       <div
-        className="relative w-full max-w-5xl max-h-[92vh] bg-white border border-zinc-200 shadow-2xl overflow-y-auto flex flex-col md:flex-row text-black rounded-none"
+        className="relative w-full max-w-4xl max-h-[calc(100dvh-5rem)] sm:max-h-[92vh] my-auto bg-white border border-zinc-200 shadow-2xl overflow-y-auto flex flex-col md:flex-row text-black rounded-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Dismiss Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 z-20 p-2.5 bg-white/90 hover:bg-black hover:text-white transition-colors border border-zinc-200 cursor-pointer"
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 p-2 sm:p-2.5 bg-white/95 hover:bg-black hover:text-white transition-colors border border-zinc-200 cursor-pointer shadow-sm rounded-none"
           aria-label="Close Modal"
         >
           <X size={18} />
         </button>
 
         {/* Left Column: Multi-Angle / Front-Back Image Gallery */}
-        <div className="w-full md:w-1/2 p-6 md:p-8 flex flex-col gap-3 bg-zinc-50 border-b md:border-b-0 md:border-r border-zinc-200">
-          {/* FRONT / BACK View Toggle directly above the product image */}
+        <div className="w-full md:w-[48%] p-3 pt-8 sm:p-5 md:p-6 flex flex-col gap-3 bg-zinc-50 border-b md:border-b-0 md:border-r border-zinc-200 shrink-0">
+          {/* FRONT / BACK View Toggle directly above the product image - hidden on mobile view so it never crowds the address bar or close button */}
           {hasColorways && (
-            <div className="flex items-center justify-between gap-3">
+            <div className="hidden sm:flex items-center justify-between gap-3 pr-10 md:pr-0">
               <span className="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-500">
                 Garment View · {activeColorway?.name}
               </span>
@@ -181,7 +185,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   type="button"
                   onClick={() => handleSelectViewSide('front')}
                   aria-pressed={viewSide === 'front'}
-                  className={`px-3.5 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] transition-colors cursor-pointer ${
+                  className={`px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] transition-colors cursor-pointer ${
                     viewSide === 'front'
                       ? 'bg-black text-white'
                       : 'bg-white text-zinc-600 hover:text-black'
@@ -193,7 +197,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   type="button"
                   onClick={() => handleSelectViewSide('back')}
                   aria-pressed={viewSide === 'back'}
-                  className={`px-3.5 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] border-l border-zinc-300 transition-colors cursor-pointer ${
+                  className={`px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] border-l border-zinc-300 transition-colors cursor-pointer ${
                     viewSide === 'back'
                       ? 'bg-black text-white'
                       : 'bg-white text-zinc-600 hover:text-black'
@@ -205,10 +209,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           )}
 
-          <div className="flex flex-col md:flex-row gap-4 flex-1">
+          <div className="flex flex-col md:flex-row gap-3 flex-1 items-start">
             {/* Thumbnails strip */}
             {allImages.length > 1 && (
-              <div className="flex md:flex-col gap-3 order-2 md:order-1 overflow-x-auto md:overflow-y-auto scrollbar-hide shrink-0">
+              <div className="flex md:flex-col gap-2 order-2 md:order-1 overflow-x-auto md:overflow-y-auto scrollbar-hide shrink-0">
                 {allImages.map((imgSrc, idx) => {
                   const isActiveThumb = hasColorways
                     ? (idx === 0 && viewSide === 'front') || (idx === 1 && viewSide === 'back')
@@ -223,7 +227,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           setViewSide(idx === 1 ? 'back' : 'front');
                         }
                       }}
-                      className={`relative w-16 h-20 md:w-18 md:h-24 overflow-hidden border transition-all shrink-0 bg-white cursor-pointer ${
+                      className={`relative w-12 h-14 md:w-14 md:h-18 overflow-hidden border transition-all shrink-0 bg-white cursor-pointer ${
                         isActiveThumb
                           ? 'border-black ring-1 ring-black'
                           : 'border-zinc-200 opacity-60 hover:opacity-100'
@@ -250,10 +254,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             )}
 
-            {/* Large Main Viewport */}
-            <div className="relative flex-grow aspect-[3/4] overflow-hidden bg-white border border-zinc-200 order-1 md:order-2 flex items-center justify-center">
+            {/* Compact Main Viewport */}
+            <div className="relative flex-grow w-full aspect-square sm:aspect-[4/5] max-h-[340px] md:max-h-[380px] overflow-hidden bg-white border border-zinc-200 order-1 md:order-2 flex items-center justify-center">
               {displayedImage ? (
-                <div className="relative w-full h-full">
+                <div className="relative w-full h-full flex items-center justify-center">
                   <ResolvedImage
                     src={displayedImage}
                     alt={
@@ -262,7 +266,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         : product.name
                     }
                     skeleton="light"
-                    className={`w-full h-full ${hasColorways ? 'object-contain p-3' : 'object-cover'}`}
+                    className={`w-full h-full max-h-[320px] md:max-h-[360px] ${hasColorways ? 'object-contain p-2.5' : 'object-contain'}`}
                   />
                 </div>
               ) : (
@@ -278,7 +282,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* Right Column: Contiguous Purchase Module */}
-        <div className="w-full md:w-1/2 p-6 md:p-10 flex flex-col justify-between">
+        <div className="w-full md:w-[52%] p-5 sm:p-6 md:p-8 flex flex-col justify-between">
           <div>
             {/* Metadata */}
             <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.25em] text-zinc-400 mb-2">
