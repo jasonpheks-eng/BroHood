@@ -65,12 +65,46 @@ const renderSocialIcon = (platform: string, url: string = '') => {
   }
   return <Globe size={17} aria-hidden="true" />;
 };
-
 export const Footer: React.FC<FooterProps> = ({ settings, onNavigate }) => {
-  const socialTags =
-    settings.socialLinks !== undefined
+  const rawSocialTags =
+    settings.socialLinks && settings.socialLinks.length > 0
       ? settings.socialLinks
       : getDefaultSocialLinks(settings.brandName);
+
+  const socialTags = rawSocialTags
+    .filter((social) => {
+      const key = `${social.platform || ''} ${social.url || ''} ${social.id || ''}`.toLowerCase();
+      const isExcluded =
+        key.includes('youtube') ||
+        key.includes('youtu.be') ||
+        key === 'yt' ||
+        social.id === 'social-youtube' ||
+        key.includes('x.com') ||
+        key.includes('twitter') ||
+        social.platform?.trim().toLowerCase() === 'x' ||
+        social.id === 'social-x';
+      return !isExcluded;
+    })
+    .map((social) => {
+      const key = `${social.platform || ''} ${social.url || ''}`.toLowerCase();
+      if (key.includes('instagram') || social.id === 'social-instagram') {
+        return {
+          ...social,
+          platform: 'Instagram',
+          tag: '@brotherhoodbrandxxiii',
+          url: 'https://www.instagram.com/brotherhoodbrandxxiii?fqnt=cWNtNTA4azloeWgz&utm_source=qr',
+        };
+      }
+      if (key.includes('tiktok') || social.id === 'social-tiktok') {
+        return {
+          ...social,
+          platform: 'TikTok',
+          tag: '@brotherhoodbrandxxiii',
+          url: 'https://www.tiktok.com/@brotherhoodbrandxxiii?_r=1&_t=ZS-9CFzafl9R2O',
+        };
+      }
+      return social;
+    });
 
   const rawPhone = (settings.whatsappNumber || '').trim();
   const phoneDigits = resolveStoreWhatsAppDigits(settings);

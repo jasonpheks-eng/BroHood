@@ -138,6 +138,7 @@ export interface Settings {
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   supabaseBucket?: string;
+  adminPassword?: string;
   settingsUpdatedAt?: number;
 }
 

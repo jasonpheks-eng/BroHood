@@ -14,35 +14,18 @@ export function formatPrice(price: number): string {
 }
 
 export function getDefaultSocialLinks(brandName?: string): SocialLinkItem[] {
-  const handleSlug =
-    (brandName || 'brotherhood')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '') || 'brotherhood';
-
   return [
     {
       id: 'social-instagram',
       platform: 'Instagram',
-      tag: `@${handleSlug}`,
-      url: `https://instagram.com/${handleSlug}`,
+      tag: '@brotherhoodbrandxxiii',
+      url: 'https://www.instagram.com/brotherhoodbrandxxiii?fqnt=cWNtNTA4azloeWgz&utm_source=qr',
     },
     {
       id: 'social-tiktok',
       platform: 'TikTok',
-      tag: `@${handleSlug}`,
-      url: `https://tiktok.com/@${handleSlug}`,
-    },
-    {
-      id: 'social-x',
-      platform: 'X',
-      tag: `@${handleSlug}`,
-      url: `https://x.com/${handleSlug}`,
-    },
-    {
-      id: 'social-youtube',
-      platform: 'YouTube',
-      tag: `@${handleSlug}`,
-      url: `https://youtube.com/@${handleSlug}`,
+      tag: '@brotherhoodbrandxxiii',
+      url: 'https://www.tiktok.com/@brotherhoodbrandxxiii?_r=1&_t=ZS-9CFzafl9R2O',
     },
   ];
 }

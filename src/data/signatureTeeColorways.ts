@@ -80,11 +80,21 @@ export function isSignatureGraphicTee(product?: Partial<Product> | null): boolea
 export const SIGNATURE_TEE_PRICE_MWK = 30000;
 
 export function normalizeSignatureTeeProduct(product: Product): Product {
+  const name = (product.name || '').trim().toLowerCase();
+  const category = (product.category || '').trim().toUpperCase();
   if (isSignatureGraphicTee(product) && Number(product.price) === 20000) {
     return {
       ...product,
       price: SIGNATURE_TEE_PRICE_MWK,
     };
+  }
+  if (category === 'CAPS' || name.includes('cap')) {
+    if (Number(product.price) !== 13000) {
+      return {
+        ...product,
+        price: 13000,
+      };
+    }
   }
   return product;
 }

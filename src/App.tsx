@@ -140,6 +140,21 @@ const DEFAULT_SETTINGS: Settings = {
   aboutUsText:
     'Every piece in the Brotherhood collection is built to represent unity, resilience, and everyday purpose — heavyweight fabrics engineered to move with you and tell a story beyond apparel.',
   whatsappNumber: DEFAULT_STORE_WHATSAPP_NUMBER,
+  adminPassword: 'brotherhood2026',
+  socialLinks: [
+    {
+      id: 'social-instagram',
+      platform: 'Instagram',
+      tag: '@brotherhoodbrandxxiii',
+      url: 'https://www.instagram.com/brotherhoodbrandxxiii?fqnt=cWNtNTA4azloeWgz&utm_source=qr',
+    },
+    {
+      id: 'social-tiktok',
+      platform: 'TikTok',
+      tag: '@brotherhoodbrandxxiii',
+      url: 'https://www.tiktok.com/@brotherhoodbrandxxiii?_r=1&_t=ZS-9CFzafl9R2O',
+    },
+  ],
 };
 
 const HERO_PLAYLIST_CACHE_KEY = 'brotherhood_hero_playlist_v1';
@@ -281,7 +296,7 @@ const SEED_PRODUCTS: Omit<Product, 'id'>[] = [
   {
     name: 'BLACK CAP',
     category: 'CAPS',
-    price: 12000,
+    price: 13000,
     imageColor: '#171717',
     imageUrl: '/assets/aistudio/IMG_2578_7f3c55f1.jpeg',
     galleryImages: ['/assets/aistudio/IMG_2579_6cefbed7.jpeg'],
@@ -292,7 +307,7 @@ const SEED_PRODUCTS: Omit<Product, 'id'>[] = [
   {
     name: 'RED CAP',
     category: 'CAPS',
-    price: 12000,
+    price: 13000,
     imageColor: '#DC2626',
     imageUrl: '/assets/aistudio/IMG_2569_d79f03a6.jpeg',
     galleryImages: ['/assets/aistudio/IMG_2577_970bbdd8.jpeg'],
@@ -303,7 +318,7 @@ const SEED_PRODUCTS: Omit<Product, 'id'>[] = [
   {
     name: 'PINK CAP',
     category: 'CAPS',
-    price: 12000,
+    price: 13000,
     imageColor: '#F472B6',
     imageUrl: '/assets/aistudio/IMG_2573_c93b12ac.jpeg',
     galleryImages: ['/assets/aistudio/IMG_2575_304199b9.jpeg'],
@@ -464,6 +479,16 @@ export default function App() {
   const handledProductDeepLinkRef = React.useRef(false);
   const latestSettingsTsRef = React.useRef<number>(0);
   const sessionSavedTsRef = React.useRef<number>(0);
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(() => {
+    try {
+      return (
+        sessionStorage.getItem('brotherhood_admin_unlocked') === 'true' ||
+        localStorage.getItem('brotherhood_admin_unlocked') === 'true'
+      );
+    } catch {
+      return false;
+    }
+  });
 
   // Firebase Auth Readiness & Admin Authorization Listener
   useEffect(() => {
@@ -1339,6 +1364,13 @@ export default function App() {
           localStorage.removeItem('brotherhood_whatsapp_number');
         }
       }
+      if (cleanSettings.adminPassword !== undefined) {
+        if (cleanSettings.adminPassword) {
+          localStorage.setItem('brotherhood_admin_password', cleanSettings.adminPassword);
+        } else {
+          localStorage.removeItem('brotherhood_admin_password');
+        }
+      }
     } catch {}
 
     const syncTasks: Promise<unknown>[] = [
@@ -1542,10 +1574,7 @@ export default function App() {
       {/* Main View Router */}
       <main className="flex-grow">
         {view === 'admin' ? (
-          authReady &&
-          isAuthorizedAdmin &&
-          (sessionStorage.getItem('brotherhood_admin_unlocked') === 'true' ||
-            localStorage.getItem('brotherhood_admin_unlocked') === 'true') ? (
+          (isAdminUnlocked || (authReady && isAuthorizedAdmin)) ? (
             <AdminPanel
               products={products}
               settings={settings}
@@ -1560,6 +1589,7 @@ export default function App() {
               onBackToStore={() => {
                 sessionStorage.removeItem('brotherhood_admin_unlocked');
                 localStorage.removeItem('brotherhood_admin_unlocked');
+                setIsAdminUnlocked(false);
                 window.history.replaceState(null, '', window.location.pathname + window.location.search);
                 setView('store');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1572,13 +1602,13 @@ export default function App() {
               </div>
               <h2 className="text-xl font-black uppercase tracking-tight mb-2">Admin Portal Locked</h2>
               <p className="text-xs text-zinc-500 font-mono uppercase tracking-widest mb-6">
-                Firebase Google authentication required to manage storefront.
+                Enter admin password or sign in with Google to manage storefront.
               </p>
               <button
                 onClick={() => setIsAdminLoginOpen(true)}
-                className="bg-black text-white px-8 py-3 text-xs font-black uppercase tracking-[0.2em] hover:bg-zinc-800 transition-colors"
+                className="bg-black text-white px-8 py-3 text-xs font-black uppercase tracking-[0.2em] hover:bg-zinc-800 transition-colors cursor-pointer shadow-md"
               >
-                Sign In To Unlock
+                Enter Password / Unlock
               </button>
             </div>
           )
@@ -1652,8 +1682,10 @@ export default function App() {
         isOpen={isAdminLoginOpen}
         currentUser={authUser}
         isAuthorizedAdmin={isAuthorizedAdmin}
+        configuredPassword={settings.adminPassword}
         onClose={() => setIsAdminLoginOpen(false)}
         onSuccess={() => {
+          setIsAdminUnlocked(true);
           setIsAdminLoginOpen(false);
           setView('admin');
           window.scrollTo({ top: 0, behavior: 'smooth' });

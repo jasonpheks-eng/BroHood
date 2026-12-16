@@ -1840,6 +1840,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 })()}
               </div>
 
+              {/* Admin Master Password Setting */}
+              <div className="space-y-2 pt-4 border-t border-zinc-100">
+                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-700 flex items-center gap-1.5">
+                  <KeyRound size={13} /> Admin Master Password
+                </label>
+                <p className="text-[11px] text-zinc-400">
+                  Password used to unlock the storefront admin portal. Default: <strong className="text-black font-mono">brotherhood2026</strong>.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <input
+                    type="text"
+                    placeholder="brotherhood2026"
+                    value={formSettings.adminPassword ?? 'brotherhood2026'}
+                    onChange={(e) => setFormSettings({ ...formSettings, adminPassword: e.target.value })}
+                    className="flex-1 min-w-0 border border-zinc-200 p-2.5 text-xs font-mono font-bold focus:outline-none focus:border-black"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pw = (formSettings.adminPassword || 'brotherhood2026').trim();
+                      try {
+                        localStorage.setItem('brotherhood_admin_password', pw);
+                      } catch {}
+                      void onSaveSettings({ ...formSettings, adminPassword: pw });
+                      showToast('Admin password saved successfully');
+                    }}
+                    className="bg-black hover:bg-zinc-800 text-white px-4 py-2 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Check size={13} /> Save Password
+                  </button>
+                </div>
+              </div>
+
               {/* Social Tags Manager (+ / - and Copy/Paste Links) */}
               <div className="space-y-3 pt-4 border-t border-zinc-100">
                 <div className="flex flex-wrap items-center justify-between gap-2">
