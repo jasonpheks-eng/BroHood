@@ -120,11 +120,11 @@ export const Storefront: React.FC<StorefrontProps> = ({
 
         {/* Category Filters & Sort Bar */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-4 border-b border-zinc-100">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+              className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
                 selectedCategory === 'all'
                   ? 'bg-black text-white'
                   : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-black'
@@ -137,7 +137,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+                className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
                   selectedCategory.toUpperCase() === cat.toUpperCase()
                     ? 'bg-black text-white'
                     : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-black'
